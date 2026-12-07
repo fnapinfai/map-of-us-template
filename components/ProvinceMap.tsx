@@ -16,8 +16,8 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { chinaFeatures, makePath, makeProjectionForProvince, provinceIdOf } from "@/lib/geo";
 import { cityFallbackSprite, getCitiesByProvince, type City } from "@/data/cities";
+import type { CityPoint, ProvinceMapPath } from "@/lib/mapTypes";
 import { hikingThemeLabels } from "@/data/hiking";
 import { getLatestMemory, sortMemoriesByTime, type Memory } from "@/data/memories";
 import { getLitCityIds, type LocalMemoryStore } from "@/data/progress";
@@ -28,6 +28,8 @@ import { LocalPrivacyImage, LocalPrivacyImg } from "@/components/LocalPrivacyIma
 
 interface ProvinceMapProps {
   province: Province;
+  mapPaths: ProvinceMapPath[];
+  cityPoints: Record<string, CityPoint>;
   width?: number;
   height?: number;
 }
@@ -307,8 +309,6 @@ const getMarkerLayout = (city: City, selected: boolean) => {
   return markerLayoutByCity[city.id] ?? defaultMarkerLayout;
 };
 
-const stableCoordinate = (value: number) => Number(value.toFixed(3));
-
 const clampZoom = (value: number) => Math.min(Math.max(value, 1), 2.4);
 
 const getGestureDistance = (first: TouchPoint, second: TouchPoint) =>
@@ -403,7 +403,13 @@ const photosOfMemory = (memory?: Memory) => {
   return memory.photos?.length ? memory.photos : [memory.image];
 };
 
-export default function ProvinceMap({ province, width = 1120, height = 760 }: ProvinceMapProps) {
+export default function ProvinceMap({
+  province,
+  mapPaths,
+  cityPoints,
+  width = 1120,
+  height = 760,
+}: ProvinceMapProps) {
   const isAdmin = useAdminMode();
   const frameRef = useRef<HTMLDivElement>(null);
   const nudgeTimeoutRef = useRef<BrowserTimeout | null>(null);
@@ -538,20 +544,10 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
   }, [width]);
 
   const mapData = useMemo(() => {
-    const projection = makeProjectionForProvince(province.id, width, height, 88);
-    const path = makePath(projection);
-    const cityPoint = (city: Pick<City, "lng" | "lat">) => {
-      const [x, y] = projection([city.lng, city.lat]) ?? [width / 2, height / 2];
-
-      return [stableCoordinate(x), stableCoordinate(y)] as const;
-    };
+    const cityPoint = (city: Pick<City, "id">) => cityPoints[city.id] ?? [width / 2, height / 2];
 
     return {
-      paths: chinaFeatures.map((feature) => ({
-        id: provinceIdOf(feature),
-        d: path(feature as never) ?? "",
-        active: provinceIdOf(feature) === province.id,
-      })),
+      paths: mapPaths,
       cities: provinceCities.map((city) => {
         const [x, y] = cityPoint(city);
         const localMemory = localMemories[city.id]?.[0];
@@ -569,7 +565,7 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
         };
       }),
     };
-  }, [cityAssets, height, litCityIds, localMemories, province.id, provinceCities, width]);
+  }, [cityAssets, cityPoints, height, litCityIds, localMemories, mapPaths, provinceCities, width]);
 
   const selectedPoint = mapData.cities.find((city) => city.id === selectedCityId);
   const cardAnchor = selectedPoint

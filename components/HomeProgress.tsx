@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode, type SVGProps } from "react";
 import Link from "next/link";
-import { CalendarDays, Heart, Images, Mountain, RefreshCw } from "lucide-react";
+import { Calendar, CalendarDays, Heart, Images, Mountain, RefreshCw } from "lucide-react";
 import { LocalPrivacyImage } from "@/components/LocalPrivacyImage";
 import { cities } from "@/data/cities";
 import {
@@ -107,6 +107,10 @@ const formatWeekday = (value: Date) =>
   new Intl.DateTimeFormat("zh-CN", {
     weekday: "long",
   }).format(value);
+
+const formatDateCompact = (value: Date) => `${value.getMonth() + 1}/${value.getDate()}`;
+
+const formatWeekdayCompact = (value: Date) => `周${"日一二三四五六"[value.getDay()]}`;
 
 function getWeatherKind(code: number, windSpeed: number, isDay: boolean): { kind: WeatherKind; label: string } {
   if (windSpeed >= 38) return { kind: "wind", label: "大风" };
@@ -314,8 +318,8 @@ function WeatherCard() {
   }, [locationCities]);
 
   return (
-    <div className="mb-4 rounded-[8px] border border-[#D8DDD8]/70 bg-[#FAFBF7]/66 p-3 text-[#5A6670] shadow-[0_10px_24px_rgba(90,102,112,0.05)] backdrop-blur">
-      <div className="mb-2 flex items-center justify-between gap-3 px-1">
+    <div className="mb-3 rounded-[8px] border border-[#D8DDD8]/70 bg-[#FAFBF7]/66 p-2.5 text-[#5A6670] shadow-[0_10px_24px_rgba(90,102,112,0.05)] backdrop-blur">
+      <div className="mb-1.5 flex items-center justify-between gap-3 px-1">
         <div>
           <p className="text-xs font-semibold text-[#5A6670]/72">沿途天气</p>
           <p className="text-[11px] text-[#5A6670]/72">
@@ -324,7 +328,7 @@ function WeatherCard() {
         </div>
         <RefreshCw className={`h-4 w-4 text-[#A8C8DC] ${isLoading ? "animate-spin" : ""}`} />
       </div>
-      <WeatherFrame className="mb-2 h-2 w-full" />
+      <WeatherFrame className="mb-1.5 h-2 w-full" />
       <div className="grid grid-cols-3 gap-2">
         {locationCities.map(({ city, fallbackTemp }) => {
           const item = weather[city.id] ?? {
@@ -337,10 +341,10 @@ function WeatherCard() {
           return (
             <div
               key={city.id}
-              className="min-w-0 rounded-[8px] border border-[#D8DDD8]/56 bg-white/36 px-2 py-2 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.55)]"
+              className="min-w-0 rounded-[8px] border border-[#D8DDD8]/56 bg-white/36 px-2 py-1.5 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.55)]"
             >
               <p className="truncate text-[11px] font-semibold leading-none text-[#5A6670]/70">{city.name}</p>
-              <WeatherPixelIcon kind={item.kind} className="mx-auto mt-1 h-10 w-10" />
+              <WeatherPixelIcon kind={item.kind} className="mx-auto mt-1 h-9 w-9" />
               <div className="mt-1 flex items-end justify-center gap-0.5 leading-none">
                 <span className="text-lg font-semibold text-[#5A6670]">{item.temp}</span>
                 <span className="pb-0.5 text-xs font-semibold text-[#5A6670]/72">°</span>
@@ -369,7 +373,7 @@ function DateTimeCard() {
   }, []);
 
   return (
-    <div className="mb-4 rounded-[8px] border border-[#D8DDD8]/70 bg-[#FAFBF7]/62 px-4 py-3 text-[#5A6670] shadow-[0_10px_24px_rgba(90,102,112,0.05)]">
+    <div className="mb-3 rounded-[8px] border border-[#D8DDD8]/70 bg-[#FAFBF7]/62 px-4 py-2.5 text-[#5A6670] shadow-[0_10px_24px_rgba(90,102,112,0.05)]">
       <div className="flex items-center justify-between gap-4">
         <div>
           <p className="text-[11px] font-semibold leading-none text-[#5A6670]/72">今天</p>
@@ -395,7 +399,7 @@ function TogetherDaysCard() {
   const days = daysTogether(startDate);
 
   return (
-    <div className="mt-3 rounded-[8px] border border-[#D8DDD8]/70 bg-[#FAFBF7]/62 px-4 py-3 text-[#5A6670] shadow-[0_10px_24px_rgba(90,102,112,0.05)]">
+    <div className="mt-2.5 rounded-[8px] border border-[#D8DDD8]/70 bg-[#FAFBF7]/62 px-4 py-2.5 text-[#5A6670] shadow-[0_10px_24px_rgba(90,102,112,0.05)]">
       <div className="flex items-center justify-between gap-4">
         <div>
           <p className="text-xs font-semibold text-[#5A6670]/72">纪念日</p>
@@ -418,7 +422,7 @@ function AlbumProgressCard() {
   const hikePercent = Math.round((progress.hikeCount / progress.hikeTotal) * 100);
 
   return (
-    <div className="mt-3 rounded-[8px] border border-[#D8DDD8]/70 bg-[#FAFBF7]/62 px-4 py-3 text-[#5A6670] shadow-[0_10px_24px_rgba(90,102,112,0.05)] transition hover:border-[#F5DCE0] hover:bg-white/72">
+    <div className="mt-2.5 rounded-[8px] border border-[#D8DDD8]/70 bg-[#FAFBF7]/62 px-4 py-2.5 text-[#5A6670] shadow-[0_10px_24px_rgba(90,102,112,0.05)] transition hover:border-[#F5DCE0] hover:bg-white/72">
       <Link className="group flex items-center justify-between gap-3" href="/memories">
         <span className="flex min-w-0 items-center gap-3">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[8px] border border-[#F5DCE0]/80 bg-[#F5DCE0]/42 text-[#E8B8C2] transition group-hover:bg-[#F5DCE0]/68">
@@ -434,8 +438,8 @@ function AlbumProgressCard() {
         </span>
       </Link>
 
-      <div className="mt-4 border-t border-[#D8DDD8]/54 pt-4">
-        <div className="mb-3 flex items-center justify-between gap-4">
+      <div className="mt-3 border-t border-[#D8DDD8]/54 pt-3">
+        <div className="mb-2.5 flex items-center justify-between gap-4">
           <div>
             <p className="text-sm font-semibold text-[#5A6670]">我们的进度</p>
             <p className="mt-0.5 text-xs text-[#5A6670]/72">Map of Us</p>
@@ -443,7 +447,7 @@ function AlbumProgressCard() {
           <Heart className="h-5 w-5 fill-[#F5DCE0] text-[#E8B8C2]" />
         </div>
 
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           <div>
             <div className="flex items-end justify-between gap-3">
               <div className="text-sm text-[#5A6670]/68">已点亮省份</div>
@@ -496,7 +500,7 @@ function AlbumProgressCard() {
           </div>
         </div>
 
-        <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#D8DDD8]/54 pt-3">
+        <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#D8DDD8]/54 pt-2.5">
           <Link
             className="text-xs font-semibold text-[#5A6670]/72 transition hover:text-[#A8C8DC]"
             href="/memories"
@@ -527,7 +531,7 @@ function CoupleLogo() {
 
   return (
     <div className="mt-auto flex justify-center">
-      <div className="relative aspect-[1106/849] w-52">
+      <div className="relative aspect-[1106/849] w-48">
         <LocalPrivacyImage
           src={logoSrc}
           alt="我们的拼图头像 logo"
@@ -579,24 +583,97 @@ export function ProgressBadge() {
   const progress = useProgress();
 
   return (
-    <div className="ml-5 hidden items-center gap-2 rounded-[8px] border border-[#D8DDD8]/90 bg-[#FAFBF7]/70 px-4 py-2.5 text-sm text-[#5A6670]/76 shadow-[0_8px_24px_rgba(90,102,112,0.08)] backdrop-blur sm:flex">
-      <Heart className="h-4 w-4 fill-[#F5DCE0] text-[#E8B8C2]" />
+    <div className="ml-5 hidden items-center gap-2 rounded-[8px] border border-[#D8DDD8]/90 bg-[#FAFBF7]/70 px-4 py-2.5 text-sm text-[#74808A] shadow-[0_8px_24px_rgba(90,102,112,0.08)] backdrop-blur sm:flex">
+      <Heart className="h-4 w-4 fill-[#F5D5DC] text-[#DE8FA2]" />
       <span>已点亮</span>
-      <strong className="font-semibold text-[#E8B8C2]">{progress.provinceCount}</strong>
+      <strong className="font-semibold text-[#3F4B54]">{progress.provinceCount}</strong>
       <span>/ {TOTAL_PROVINCES} 省份</span>
     </div>
   );
 }
 
-export function LegendProgress() {
-  const progress = useProgress();
+export function MapInfoCapsule() {
+  const settings = useAppSettings();
+  const startDate = settings.anniversaryDate ?? defaultAnniversaryDate;
+  const days = daysTogether(startDate);
+  const [now, setNow] = useState<Date | null>(null);
+  const [weather, setWeather] = useState<{ city: string; temp: number; label: string } | null>(null);
+  const weatherCityId = (settings.weatherCityIds ?? defaultWeatherCityIds)[0];
+  const weatherCity = cities.find((city) => city.id === weatherCityId) ?? cities[0];
+
+  useEffect(() => {
+    const tick = () => setNow(new Date());
+    const firstTick = window.setTimeout(tick, 0);
+    const interval = window.setInterval(tick, 60_000);
+
+    return () => {
+      window.clearTimeout(firstTick);
+      window.clearInterval(interval);
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadWeather() {
+      if (!weatherCity) return;
+
+      const response = await fetch(buildWeatherUrl(weatherCity.lat, weatherCity.lng)).catch(() => null);
+      const data = response?.ok
+        ? ((await response.json().catch(() => null)) as OpenMeteoCurrent | null)
+        : null;
+      const current = data?.current;
+      const mapped = getWeatherKind(
+        current?.weather_code ?? 0,
+        current?.wind_speed_10m ?? 0,
+        (current?.is_day ?? 1) === 1,
+      );
+
+      if (!cancelled) {
+        setWeather({
+          city: weatherCity.name,
+          temp: Math.round(current?.temperature_2m ?? weatherFallbackTemp),
+          label: mapped.label,
+        });
+      }
+    }
+
+    loadWeather();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [weatherCity]);
 
   return (
-    <div className="flex w-fit items-center gap-3 rounded-[8px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/70 px-5 py-3 text-sm text-[#5A6670]/80 shadow-[0_10px_28px_rgba(90,102,112,0.08)] backdrop-blur">
-      <Heart className="h-4 w-4 fill-[#F5DCE0] text-[#E8B8C2]" />
-      <span>
-        <strong className="font-semibold text-[#5A6670]">{progress.provinceCount}</strong> /{" "}
-        {TOTAL_PROVINCES} provinces explored
+    <div className="mt-1.5 flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap text-xs font-medium text-[#74808A] lg:hidden">
+      <Calendar className="h-3 w-3 shrink-0 text-[#8A959E]" strokeWidth={1.75} />
+      <span className="truncate">
+        在一起 {days ?? "—"} 天 ·{" "}
+        {now ? (
+          <>
+            <span className="sm:hidden">
+              {formatDateCompact(now)} {formatWeekdayCompact(now)}
+            </span>
+            <span className="hidden sm:inline">
+              {formatDate(now)} {formatWeekday(now)}
+            </span>
+          </>
+        ) : (
+          "今天"
+        )}
+        {weather ? (
+          <>
+            <span className="sm:hidden">
+              {" "}
+              · {weather.city} {weather.temp}°
+            </span>
+            <span className="hidden sm:inline">
+              {" "}
+              · {weather.city} {weather.temp}° {weather.label}
+            </span>
+          </>
+        ) : null}
       </span>
     </div>
   );
@@ -604,7 +681,7 @@ export function LegendProgress() {
 
 export function StatsPanel({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <aside className="hidden h-full w-[310px] shrink-0 flex-col overflow-y-auto border-l border-dashed border-[#D8DDD8] px-7 py-7 lg:flex">
+    <aside className="hidden h-full w-[310px] shrink-0 flex-col overflow-y-auto border-l border-dashed border-[#D8DDD8] px-7 py-5 lg:flex">
       <DateTimeCard />
       <WeatherCard />
       {children}

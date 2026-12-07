@@ -4,10 +4,10 @@ import Image from "next/image";
 import { useMemo, useState, type CSSProperties } from "react";
 import { motion } from "framer-motion";
 import { Camera, LockKeyhole, MapPinned, Minus, MousePointer2, Plus, RotateCcw } from "lucide-react";
-import { chinaFeatures, makePath, makeProjection, provinceIdOf } from "@/lib/geo";
 import { cities } from "@/data/cities";
 import { getLitCityIds, getLitProvinceIds, type LocalMemoryStore } from "@/data/progress";
 import { provinces } from "@/data/provinces";
+import type { MapPath } from "@/lib/mapTypes";
 
 const colors = {
   cream: "#FAFBF7",
@@ -75,8 +75,6 @@ const provinceById = new Map(provinces.map((province) => [province.id, province]
 const maxZoom = 1.45;
 const minZoom = 1;
 
-const stableCoordinate = (value: number) => Number(value.toFixed(3));
-
 function DemoPhotoPlaceholder({ city }: Readonly<{ city?: string }>) {
   return (
     <div className="relative grid h-full w-full place-items-center overflow-hidden bg-[#D6E8F0]/34">
@@ -100,9 +98,11 @@ function DemoPhotoPlaceholder({ city }: Readonly<{ city?: string }>) {
 }
 
 function DemoMap({
+  mapPaths,
   selectedProvinceId,
   onSelectProvince,
 }: Readonly<{
+  mapPaths: MapPath[];
   selectedProvinceId: string;
   onSelectProvince: (provinceId: string) => void;
 }>) {
@@ -113,23 +113,12 @@ function DemoMap({
   const litProvinceIds = useMemo(() => getLitProvinceIds(getLitCityIds(demoMemories)), []);
 
   const paths = useMemo(() => {
-    const projection = makeProjection(width, height, 24);
-    const path = makePath(projection);
-
-    return chinaFeatures.map((feature) => {
-      const id = provinceIdOf(feature);
-      const [cx, cy] = path.centroid(feature as never);
-
-      return {
-        id,
-        d: path(feature as never) ?? "",
-        x: stableCoordinate(cx),
-        y: stableCoordinate(cy),
-        province: provinceById.get(id),
-        lit: litProvinceIds.has(id),
-      };
-    });
-  }, [litProvinceIds]);
+    return mapPaths.map((path) => ({
+      ...path,
+      province: provinceById.get(path.id),
+      lit: litProvinceIds.has(path.id),
+    }));
+  }, [litProvinceIds, mapPaths]);
 
   const hoveredPath = paths.find((path) => path.id === hoveredId);
   const zoomProgress = ((zoom - minZoom) / (maxZoom - minZoom)) * 100;
@@ -371,7 +360,7 @@ function PixelSparkle({ className }: Readonly<{ className: string }>) {
   );
 }
 
-export default function DemoExperience() {
+export default function DemoExperience({ mapPaths }: Readonly<{ mapPaths: MapPath[] }>) {
   const [selectedProvinceId, setSelectedProvinceId] = useState("henan");
 
   return (
@@ -417,7 +406,11 @@ export default function DemoExperience() {
           </header>
 
           <div className="flex min-h-0 flex-1 items-center justify-center pb-24 pt-0 lg:pb-4">
-            <DemoMap selectedProvinceId={selectedProvinceId} onSelectProvince={setSelectedProvinceId} />
+            <DemoMap
+              mapPaths={mapPaths}
+              selectedProvinceId={selectedProvinceId}
+              onSelectProvince={setSelectedProvinceId}
+            />
           </div>
 
           <div className="absolute bottom-7 left-6 flex max-w-[calc(100%-3rem)] flex-wrap items-center gap-3 sm:left-9">

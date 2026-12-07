@@ -6,6 +6,7 @@ import ProvinceMap from "@/components/ProvinceMap";
 import { getCitiesByProvince } from "@/data/cities";
 import { getProvinceCityTotal } from "@/data/provinceCityPlaces";
 import { getProvince, provinces } from "@/data/provinces";
+import { getProvinceMapData } from "@/lib/server/mapGeometry";
 
 interface ProvincePageProps {
   params: Promise<{ id: string }>;
@@ -24,6 +25,7 @@ export default async function ProvincePage({ params }: ProvincePageProps) {
   const provinceCities = getCitiesByProvince(province.id);
   const provinceCityTotal = getProvinceCityTotal(province.id);
   const cityTotal = provinceCityTotal || provinceCities.length;
+  const { paths: mapPaths, cityPoints } = getProvinceMapData(province.id, provinceCities);
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#FAFBF7] text-[#5A6670]">
@@ -54,7 +56,7 @@ export default async function ProvincePage({ params }: ProvincePageProps) {
         </header>
 
         <section className="relative z-10 flex flex-1 items-center justify-center pb-[calc(var(--mobile-tab-height)_+_var(--safe-bottom)_+_2rem)] pt-6 sm:pb-16">
-          <ProvinceMap province={province} />
+          <ProvinceMap cityPoints={cityPoints} mapPaths={mapPaths} province={province} />
         </section>
 
         <div className="absolute bottom-[calc(var(--mobile-tab-height)_+_var(--safe-bottom)_+_1rem)] left-6 z-40 rounded-[8px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/76 px-5 py-4 text-sm text-[#5A6670]/78 shadow-[0_10px_28px_rgba(90,102,112,0.08)] backdrop-blur sm:left-9 lg:bottom-8">
