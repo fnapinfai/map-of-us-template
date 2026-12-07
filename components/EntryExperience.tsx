@@ -159,7 +159,8 @@ export default function EntryExperience() {
   const [loginPhotoTexts, setLoginPhotoTexts] = useState<AppSettings["loginPhotoTexts"]>({});
   const [activeId, setActiveId] = useState<Stamp["id"]>("hangzhou");
   const [code, setCode] = useState("");
-  const [status, setStatus] = useState<"idle" | "checking" | "wrong" | "open">("idle");
+  const [status, setStatus] = useState<"idle" | "checking" | "wrong" | "locked" | "open">("idle");
+  const [errorMessage, setErrorMessage] = useState("");
   const pointerX = useMotionValue(0);
   const pointerY = useMotionValue(0);
   const smoothX = useSpring(pointerX, { stiffness: 80, damping: 22 });
@@ -209,6 +210,7 @@ export default function EntryExperience() {
     if (nextCode.length < passcodeLength || status === "checking" || status === "open") return;
 
     setStatus("checking");
+    setErrorMessage("");
 
     const response = await fetch("/api/auth/login", {
       method: "POST",
@@ -222,7 +224,24 @@ export default function EntryExperience() {
       return;
     }
 
+    if (!response) {
+      setStatus("idle");
+      setCode("");
+      setErrorMessage("网络异常，请稍后重试");
+      return;
+    }
+
+    const data = (await response.json().catch(() => null)) as { error?: string } | null;
+
+    if (response.status === 429) {
+      setStatus("locked");
+      setCode("");
+      setErrorMessage(data?.error ?? "尝试过于频繁，请稍后再试");
+      return;
+    }
+
     setStatus("wrong");
+    setErrorMessage(data?.error ?? "");
     window.setTimeout(() => {
       setCode("");
       setStatus("idle");
@@ -234,11 +253,13 @@ export default function EntryExperience() {
     if (key === "clear") {
       setCode("");
       setStatus("idle");
+      setErrorMessage("");
       return;
     }
     if (key === "delete") {
       setCode((current) => current.slice(0, -1));
       setStatus("idle");
+      setErrorMessage("");
       return;
     }
 
@@ -305,8 +326,8 @@ export default function EntryExperience() {
                   <KeyRound className="h-4 w-4 text-[#D86F82]" />
                   anniversary code
                 </span>
-                <span className={status === "wrong" ? "text-xs font-semibold text-[#D86F82]" : "text-xs font-semibold text-[#8A796C]/62"}>
-                  {status === "open" ? "已解锁" : status === "checking" ? "验证中" : status === "wrong" ? "再想想" : "4 digits"}
+                <span className={status === "wrong" || status === "locked" ? "text-xs font-semibold text-[#D86F82]" : "text-xs font-semibold text-[#8A796C]/62"}>
+                  {status === "open" ? "已解锁" : status === "checking" ? "验证中" : status === "wrong" ? "再想想" : status === "locked" ? "已锁定" : "4 digits"}
                 </span>
               </div>
 
@@ -333,6 +354,12 @@ export default function EntryExperience() {
                   </button>
                 ))}
               </div>
+
+              {errorMessage && (
+                <p className="mt-2 text-xs font-semibold leading-5 text-[#D86F82]" role="alert">
+                  {errorMessage}
+                </p>
+              )}
             </motion.div>
           </div>
 

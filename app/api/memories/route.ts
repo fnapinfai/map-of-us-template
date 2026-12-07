@@ -1,15 +1,20 @@
-import { mkdir, readFile, writeFile } from "fs/promises";
-import path from "path";
+import { randomUUID } from "crypto";
+import { readFile } from "fs/promises";
 import { NextResponse, type NextRequest } from "next/server";
 import { cities } from "@/data/cities";
 import type { Memory } from "@/data/memories";
 import {
   assertWritableStorageConfigured,
+  deleteStoredAssets,
   isCloudStorageConfigured,
   readJsonValue,
+  updateJsonValue,
   uploadDataImage,
-  writeJsonValue,
+  writeJsonFileAtomic,
 } from "@/lib/server/storage";
+import { StoreConflictError } from "@/lib/server/conditionalStore";
+import { isStoredImageValue, validateImageValue } from "@/lib/server/imageValidation";
+import { collectMemoryAssets, removedAssets } from "@/lib/server/assetCleanup";
 import { isLocalPrivacyRequest, localPrivacyImagePlaceholder } from "@/lib/localPrivacy";
 import { requireAdminSession, requireSiteSession } from "@/lib/server/auth";
 import { getBundledDataFilePath, getPrivateDataFilePath } from "@/lib/server/dataDir";
@@ -20,12 +25,27 @@ export const runtime = "nodejs";
 type RawMemoryStore = Record<string, Memory | Memory[]>;
 type MemoryStore = Record<string, Memory[]>;
 
+type ParseResult<T> = { ok: true; value: T } | { ok: false; status: number; error: string };
+
 const memoryStorePath = getPrivateDataFilePath("localMemories.private.json");
 const seedMemoryStorePath = getBundledDataFilePath("localMemories.json");
 const memoryStoreKey = "memories";
 const memoryTextMaxLength = 80;
-const imageMaxLength = 12_000_000;
 const maxPhotosPerMemory = 24;
+
+class MemoryNotFoundError extends Error {
+  constructor() {
+    super("没有找到这条回忆");
+    this.name = "MemoryNotFoundError";
+  }
+}
+
+class InvalidCoverError extends Error {
+  constructor() {
+    super("封面必须来自这条回忆的照片");
+    this.name = "InvalidCoverError";
+  }
+}
 
 const normalizeMemoryDate = (value: string) => {
   const match = value.match(/^(\d{4})\.(\d{1,2})\.(\d{1,2})$/);
@@ -50,17 +70,35 @@ const normalizeMemoryDate = (value: string) => {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const isAllowedImage = (value: string) =>
-  value.length <= imageMaxLength &&
-  (value.startsWith("/photos/") ||
-    value.startsWith("/sprites/") ||
-    value.startsWith("https://") ||
-    value.startsWith("data:image/"));
+const isAllowedImage = (value: string) => isStoredImageValue(value);
 
 const normalizePhotos = (value: unknown) => {
   if (!Array.isArray(value)) return [];
 
   return value.filter((photo): photo is string => typeof photo === "string" && isAllowedImage(photo));
+};
+
+const parseIncomingPhotos = (value: unknown): ParseResult<string[]> => {
+  if (value === undefined) return { ok: true, value: [] };
+  if (!Array.isArray(value)) return { ok: false, status: 400, error: "照片列表格式不正确" };
+  if (value.length > maxPhotosPerMemory) {
+    return { ok: false, status: 400, error: `每条回忆最多 ${maxPhotosPerMemory} 张照片` };
+  }
+
+  const photos: string[] = [];
+
+  for (const photo of value) {
+    if (typeof photo !== "string") {
+      return { ok: false, status: 400, error: "照片数据格式不正确" };
+    }
+
+    const validation = validateImageValue(photo);
+    if (!validation.ok) return validation;
+
+    photos.push(photo);
+  }
+
+  return { ok: true, value: photos };
 };
 
 function normalizeStoredMemory(cityId: string, value: unknown): Memory[] {
@@ -133,19 +171,16 @@ async function readMemoryStore(): Promise<MemoryStore> {
 }
 
 async function writeMemoryStore(store: MemoryStore) {
-  if (isCloudStorageConfigured) {
-    await writeJsonValue(memoryStoreKey, store);
-    return;
-  }
-
-  await mkdir(path.dirname(memoryStorePath), { recursive: true });
-  await writeFile(memoryStorePath, `${JSON.stringify(store, null, 2)}\n`, "utf8");
+  await writeJsonFileAtomic(memoryStorePath, store);
 }
+
+const normalizeCurrentStore = (current: unknown) =>
+  normalizeMemoryStore(isRecord(current) ? (current as RawMemoryStore) : {});
 
 async function uploadMemoryImages(memory: Memory): Promise<Memory> {
   const photos = await Promise.all(
-    (memory.photos?.length ? memory.photos : [memory.image]).map((photo, index) =>
-      uploadDataImage(photo, `memories/${memory.cityId}/${memory.id}`, `photo-${index + 1}`),
+    (memory.photos?.length ? memory.photos : [memory.image]).map((photo) =>
+      uploadDataImage(photo, `memories/${memory.cityId}/${memory.id}`),
     ),
   );
   const image = photos.includes(memory.image)
@@ -161,14 +196,19 @@ async function uploadMemoryImages(memory: Memory): Promise<Memory> {
   };
 }
 
-function parseMemoryPayload(payload: unknown): Memory | null {
-  if (!isRecord(payload) || !isRecord(payload.memory)) return null;
+function parseMemoryPayload(payload: unknown): ParseResult<Memory> {
+  if (!isRecord(payload) || !isRecord(payload.memory)) {
+    return { ok: false, status: 400, error: "回忆数据格式不正确" };
+  }
 
   const cityId = payload.memory.cityId;
   const date = payload.memory.date;
   const text = payload.memory.text;
   const image = payload.memory.image;
-  const photos = normalizePhotos(payload.memory.photos).slice(0, maxPhotosPerMemory);
+
+  const photosResult = parseIncomingPhotos(payload.memory.photos);
+  if (!photosResult.ok) return photosResult;
+  const photos = photosResult.value;
 
   if (
     typeof cityId !== "string" ||
@@ -176,7 +216,12 @@ function parseMemoryPayload(payload: unknown): Memory | null {
     typeof text !== "string" ||
     (typeof image !== "string" && photos.length === 0)
   ) {
-    return null;
+    return { ok: false, status: 400, error: "回忆数据格式不正确" };
+  }
+
+  if (typeof image === "string" && image.length > 0) {
+    const validation = validateImageValue(image);
+    if (!validation.ok) return validation;
   }
 
   const city = cities.find((candidate) => candidate.id === cityId);
@@ -184,59 +229,71 @@ function parseMemoryPayload(payload: unknown): Memory | null {
   const trimmedText = text.trim();
   const normalizedDate = normalizeMemoryDate(trimmedDate);
 
-  if (
-    !city ||
-    !normalizedDate ||
-    trimmedText.length === 0 ||
-    trimmedText.length > memoryTextMaxLength ||
-    (typeof image === "string" && image.length > 0 && !isAllowedImage(image))
-  ) {
-    return null;
+  if (!city || !normalizedDate) {
+    return { ok: false, status: 400, error: "请填写有效的城市和日期" };
   }
 
-  const coverImage = photos[0] ?? image ?? city.sprite;
+  if (trimmedText.length === 0 || trimmedText.length > memoryTextMaxLength) {
+    return { ok: false, status: 400, error: `回忆文字需为 1-${memoryTextMaxLength} 个字` };
+  }
+
+  const coverImage =
+    photos[0] ??
+    (typeof image === "string" && image.length > 0 ? image : city.sprite);
 
   return {
-    id: `${city.id}-${Date.now()}`,
-    cityId: city.id,
-    city: city.name,
-    cityEn: city.nameEn,
-    date: normalizedDate,
-    image: coverImage,
-    photos: photos.length > 0 ? photos : [coverImage],
-    text: trimmedText,
-    createdAt: new Date().toISOString(),
+    ok: true,
+    value: {
+      id: `${city.id}-${randomUUID()}`,
+      cityId: city.id,
+      city: city.name,
+      cityEn: city.nameEn,
+      date: normalizedDate,
+      image: coverImage,
+      photos: photos.length > 0 ? photos : [coverImage],
+      text: trimmedText,
+      createdAt: new Date().toISOString(),
+    },
   };
 }
 
-function parseCoverPayload(payload: unknown) {
-  if (!isRecord(payload)) return null;
+function parseCoverPayload(payload: unknown): ParseResult<{ cityId: string; memoryId: string; coverImage: string }> {
+  if (!isRecord(payload)) {
+    return { ok: false, status: 400, error: "封面数据格式不正确" };
+  }
 
   const cityId = payload.cityId;
   const memoryId = payload.memoryId;
   const coverImage = payload.coverImage;
 
-  if (
-    typeof cityId !== "string" ||
-    typeof memoryId !== "string" ||
-    typeof coverImage !== "string" ||
-    !isAllowedImage(coverImage)
-  ) {
-    return null;
+  if (typeof cityId !== "string" || typeof memoryId !== "string" || typeof coverImage !== "string") {
+    return { ok: false, status: 400, error: "封面数据格式不正确" };
   }
 
-  return { cityId, memoryId, coverImage };
+  const validation = validateImageValue(coverImage);
+  if (!validation.ok) return validation;
+
+  return { ok: true, value: { cityId, memoryId, coverImage } };
 }
 
-function parseEditPayload(payload: unknown) {
-  if (!isRecord(payload) || !isRecord(payload.memory)) return null;
+function parseEditPayload(payload: unknown): ParseResult<{
+  cityId: string;
+  memoryId: string;
+  updates: Pick<Memory, "city" | "cityEn" | "date" | "image" | "photos" | "text">;
+}> {
+  if (!isRecord(payload) || !isRecord(payload.memory)) {
+    return { ok: false, status: 400, error: "回忆数据格式不正确" };
+  }
 
   const cityId = payload.cityId;
   const memoryId = payload.memoryId;
   const date = payload.memory.date;
   const text = payload.memory.text;
   const image = payload.memory.image;
-  const photos = normalizePhotos(payload.memory.photos).slice(0, maxPhotosPerMemory);
+
+  const photosResult = parseIncomingPhotos(payload.memory.photos);
+  if (!photosResult.ok) return photosResult;
+  const photos = photosResult.value;
 
   if (
     typeof cityId !== "string" ||
@@ -245,51 +302,85 @@ function parseEditPayload(payload: unknown) {
     typeof text !== "string" ||
     typeof image !== "string"
   ) {
-    return null;
+    return { ok: false, status: 400, error: "回忆数据格式不正确" };
   }
+
+  const imageValidation = validateImageValue(image);
+  if (!imageValidation.ok) return imageValidation;
 
   const city = cities.find((candidate) => candidate.id === cityId);
   const trimmedDate = date.trim();
   const trimmedText = text.trim();
   const normalizedDate = normalizeMemoryDate(trimmedDate);
 
-  if (
-    !city ||
-    !normalizedDate ||
-    trimmedText.length === 0 ||
-    trimmedText.length > memoryTextMaxLength ||
-    !isAllowedImage(image)
-  ) {
-    return null;
+  if (!city || !normalizedDate) {
+    return { ok: false, status: 400, error: "请填写有效的城市和日期" };
+  }
+
+  if (trimmedText.length === 0 || trimmedText.length > memoryTextMaxLength) {
+    return { ok: false, status: 400, error: `回忆文字需为 1-${memoryTextMaxLength} 个字` };
   }
 
   const safePhotos = photos.length > 0 ? photos : [image];
   const coverImage = safePhotos.includes(image) ? image : safePhotos[0];
 
   return {
-    cityId: city.id,
-    memoryId,
-    updates: {
-      city: city.name,
-      cityEn: city.nameEn,
-      date: normalizedDate,
-      text: trimmedText,
-      image: coverImage,
-      photos: safePhotos,
+    ok: true,
+    value: {
+      cityId: city.id,
+      memoryId,
+      updates: {
+        city: city.name,
+        cityEn: city.nameEn,
+        date: normalizedDate,
+        image: coverImage,
+        photos: safePhotos,
+        text: trimmedText,
+      },
     },
   };
 }
 
-function parseDeletePayload(payload: unknown) {
-  if (!isRecord(payload)) return null;
+function parseDeletePayload(payload: unknown): ParseResult<{ cityId: string; memoryId: string }> {
+  if (!isRecord(payload)) {
+    return { ok: false, status: 400, error: "删除数据格式不正确" };
+  }
 
   const cityId = payload.cityId;
   const memoryId = payload.memoryId;
 
-  if (typeof cityId !== "string" || typeof memoryId !== "string") return null;
+  if (typeof cityId !== "string" || typeof memoryId !== "string") {
+    return { ok: false, status: 400, error: "删除数据格式不正确" };
+  }
 
-  return { cityId, memoryId };
+  return { ok: true, value: { cityId, memoryId } };
 }
+
+const validateStoredMemoryImages = (value: Record<string, unknown>): ParseResult<void> => {
+  for (const entry of Object.values(value)) {
+    const entries = Array.isArray(entry) ? entry : [entry];
+
+    for (const item of entries) {
+      if (!isRecord(item)) continue;
+
+      if (typeof item.image === "string" && item.image.length > 0) {
+        const validation = validateImageValue(item.image);
+        if (!validation.ok) return validation;
+      }
+
+      if (Array.isArray(item.photos)) {
+        for (const photo of item.photos) {
+          if (typeof photo !== "string") continue;
+
+          const validation = validateImageValue(photo);
+          if (!validation.ok) return validation;
+        }
+      }
+    }
+  }
+
+  return { ok: true, value: undefined };
+};
 
 const maskMemoryPhotos = (memories: MemoryStore): MemoryStore =>
   Object.fromEntries(
@@ -302,6 +393,22 @@ const maskMemoryPhotos = (memories: MemoryStore): MemoryStore =>
       })),
     ]),
   );
+
+const respondToStoreError = (error: unknown) => {
+  if (error instanceof StoreConflictError) {
+    return NextResponse.json({ error: error.message }, { status: 409 });
+  }
+
+  if (error instanceof MemoryNotFoundError) {
+    return NextResponse.json({ error: error.message }, { status: 404 });
+  }
+
+  if (error instanceof InvalidCoverError) {
+    return NextResponse.json({ error: error.message }, { status: 400 });
+  }
+
+  throw error;
+};
 
 export async function GET(request: NextRequest) {
   const authResponse = requireSiteSession(request);
@@ -322,22 +429,33 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Cloud storage (R2) is required to save memories in production" }, { status: 503 });
   }
 
-  const parsedMemory = parseMemoryPayload(await request.json().catch(() => null));
-
-  if (!parsedMemory) {
-    return NextResponse.json({ error: "Invalid memory payload" }, { status: 400 });
+  const parsed = parseMemoryPayload(await request.json().catch(() => null));
+  if (!parsed.ok) {
+    return NextResponse.json({ error: parsed.error }, { status: parsed.status });
   }
 
-  const memory = await uploadMemoryImages(parsedMemory);
-  const memories = await readMemoryStore();
-  const nextMemories = {
-    ...memories,
-    [memory.cityId]: [memory, ...(memories[memory.cityId] ?? [])],
-  };
+  const memory = await uploadMemoryImages(parsed.value);
 
-  await writeMemoryStore(nextMemories);
+  try {
+    const { value: nextMemories } = await updateJsonValue<MemoryStore>({
+      cloudKey: memoryStoreKey,
+      fallback: {},
+      readLocal: readMemoryStore,
+      writeLocal: writeMemoryStore,
+      mutate: (current) => {
+        const store = normalizeCurrentStore(current);
 
-  return NextResponse.json({ memory, memories: nextMemories });
+        return {
+          ...store,
+          [memory.cityId]: [memory, ...(store[memory.cityId] ?? [])],
+        };
+      },
+    });
+
+    return NextResponse.json({ memory, memories: nextMemories });
+  } catch (error) {
+    return respondToStoreError(error);
+  }
 }
 
 export async function PUT(request: NextRequest) {
@@ -356,8 +474,13 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: "Invalid memory store payload" }, { status: 400 });
   }
 
+  const imageCheck = validateStoredMemoryImages(payload.memories);
+  if (!imageCheck.ok) {
+    return NextResponse.json({ error: imageCheck.error }, { status: imageCheck.status });
+  }
+
   const normalizedMemories = normalizeMemoryStore(payload.memories as RawMemoryStore);
-  const nextMemories = Object.fromEntries(
+  const uploadedMemories = Object.fromEntries(
     await Promise.all(
       Object.entries(normalizedMemories).map(async ([cityId, memories]) => [
         cityId,
@@ -366,9 +489,29 @@ export async function PUT(request: NextRequest) {
     ),
   );
 
-  await writeMemoryStore(nextMemories);
+  try {
+    let previousStore: MemoryStore = {};
+    const { value: nextMemories } = await updateJsonValue<MemoryStore>({
+      cloudKey: memoryStoreKey,
+      fallback: {},
+      readLocal: readMemoryStore,
+      writeLocal: writeMemoryStore,
+      mutate: (current) => {
+        previousStore = normalizeCurrentStore(current);
 
-  return NextResponse.json({ memories: nextMemories });
+        return uploadedMemories;
+      },
+    });
+
+    await deleteStoredAssets(
+      removedAssets(collectMemoryAssets(previousStore), collectMemoryAssets(nextMemories)),
+      ["memories/"],
+    );
+
+    return NextResponse.json({ memories: nextMemories });
+  } catch (error) {
+    return respondToStoreError(error);
+  }
 }
 
 export async function PATCH(request: NextRequest) {
@@ -382,63 +525,110 @@ export async function PATCH(request: NextRequest) {
   }
 
   const rawPayload = await request.json().catch(() => null);
-  const editPayload = parseEditPayload(rawPayload);
+  const editRequested = isRecord(rawPayload) && isRecord(rawPayload.memory);
 
-  if (editPayload) {
-    const memories = await readMemoryStore();
-    const cityMemories = memories[editPayload.cityId] ?? [];
-    const memoryIndex = cityMemories.findIndex((memory) => memory.id === editPayload.memoryId);
-
-    if (memoryIndex === -1) {
-      return NextResponse.json({ error: "Memory not found" }, { status: 404 });
+  if (editRequested) {
+    const editPayload = parseEditPayload(rawPayload);
+    if (!editPayload.ok) {
+      return NextResponse.json({ error: editPayload.error }, { status: editPayload.status });
     }
 
-    const nextCityMemories = cityMemories.map((entry, index) =>
-      index === memoryIndex ? { ...entry, ...editPayload.updates } : entry,
-    );
-    nextCityMemories[memoryIndex] = await uploadMemoryImages(nextCityMemories[memoryIndex]);
-    const nextMemories = {
-      ...memories,
-      [editPayload.cityId]: nextCityMemories,
+    const uploaded = await uploadMemoryImages({
+      id: editPayload.value.memoryId,
+      cityId: editPayload.value.cityId,
+      city: editPayload.value.updates.city,
+      cityEn: editPayload.value.updates.cityEn,
+      date: editPayload.value.updates.date,
+      image: editPayload.value.updates.image,
+      photos: editPayload.value.updates.photos,
+      text: editPayload.value.updates.text,
+      createdAt: new Date(0).toISOString(),
+    });
+    const updates = {
+      city: uploaded.city,
+      cityEn: uploaded.cityEn,
+      date: uploaded.date,
+      image: uploaded.image,
+      photos: uploaded.photos,
+      text: uploaded.text,
     };
 
-    await writeMemoryStore(nextMemories);
+    try {
+      let previousStore: MemoryStore = {};
+      let updatedMemory: Memory | null = null;
 
-    return NextResponse.json({ memory: nextCityMemories[memoryIndex], memories: nextMemories });
+      const { value: nextMemories } = await updateJsonValue<MemoryStore>({
+        cloudKey: memoryStoreKey,
+        fallback: {},
+        readLocal: readMemoryStore,
+        writeLocal: writeMemoryStore,
+        mutate: (current) => {
+          const store = normalizeCurrentStore(current);
+          previousStore = store;
+
+          const cityMemories = store[editPayload.value.cityId] ?? [];
+          const memoryIndex = cityMemories.findIndex((memory) => memory.id === editPayload.value.memoryId);
+
+          if (memoryIndex === -1) throw new MemoryNotFoundError();
+
+          const nextCityMemories = cityMemories.map((entry, index) =>
+            index === memoryIndex ? { ...entry, ...updates } : entry,
+          );
+          updatedMemory = nextCityMemories[memoryIndex];
+
+          return { ...store, [editPayload.value.cityId]: nextCityMemories };
+        },
+      });
+
+      await deleteStoredAssets(
+        removedAssets(collectMemoryAssets(previousStore), collectMemoryAssets(nextMemories)),
+        ["memories/"],
+      );
+
+      return NextResponse.json({ memory: updatedMemory, memories: nextMemories });
+    } catch (error) {
+      return respondToStoreError(error);
+    }
   }
 
   const payload = parseCoverPayload(rawPayload);
-
-  if (!payload) {
-    return NextResponse.json({ error: "Invalid memory payload" }, { status: 400 });
+  if (!payload.ok) {
+    return NextResponse.json({ error: payload.error }, { status: payload.status });
   }
 
-  const memories = await readMemoryStore();
-  const cityMemories = memories[payload.cityId] ?? [];
-  const memoryIndex = cityMemories.findIndex((memory) => memory.id === payload.memoryId);
+  try {
+    let updatedMemory: Memory | null = null;
 
-  if (memoryIndex === -1) {
-    return NextResponse.json({ error: "Memory not found" }, { status: 404 });
+    const { value: nextMemories } = await updateJsonValue<MemoryStore>({
+      cloudKey: memoryStoreKey,
+      fallback: {},
+      readLocal: readMemoryStore,
+      writeLocal: writeMemoryStore,
+      mutate: (current) => {
+        const store = normalizeCurrentStore(current);
+        const cityMemories = store[payload.value.cityId] ?? [];
+        const memoryIndex = cityMemories.findIndex((memory) => memory.id === payload.value.memoryId);
+
+        if (memoryIndex === -1) throw new MemoryNotFoundError();
+
+        const memory = cityMemories[memoryIndex];
+        const photos = memory.photos?.length ? memory.photos : [memory.image];
+
+        if (!photos.includes(payload.value.coverImage)) throw new InvalidCoverError();
+
+        const nextCityMemories = cityMemories.map((entry, index) =>
+          index === memoryIndex ? { ...entry, image: payload.value.coverImage } : entry,
+        );
+        updatedMemory = nextCityMemories[memoryIndex];
+
+        return { ...store, [payload.value.cityId]: nextCityMemories };
+      },
+    });
+
+    return NextResponse.json({ memory: updatedMemory, memories: nextMemories });
+  } catch (error) {
+    return respondToStoreError(error);
   }
-
-  const memory = cityMemories[memoryIndex];
-  const photos = memory.photos?.length ? memory.photos : [memory.image];
-
-  if (!photos.includes(payload.coverImage)) {
-    return NextResponse.json({ error: "Cover image must be one of the memory photos" }, { status: 400 });
-  }
-
-  const nextCityMemories = cityMemories.map((entry, index) =>
-    index === memoryIndex ? { ...entry, image: payload.coverImage } : entry,
-  );
-  const nextMemories = {
-    ...memories,
-    [payload.cityId]: nextCityMemories,
-  };
-
-  await writeMemoryStore(nextMemories);
-
-  return NextResponse.json({ memory: nextCityMemories[memoryIndex], memories: nextMemories });
 }
 
 export async function DELETE(request: NextRequest) {
@@ -452,26 +642,44 @@ export async function DELETE(request: NextRequest) {
   }
 
   const payload = parseDeletePayload(await request.json().catch(() => null));
-
-  if (!payload) {
-    return NextResponse.json({ error: "Invalid delete payload" }, { status: 400 });
+  if (!payload.ok) {
+    return NextResponse.json({ error: payload.error }, { status: payload.status });
   }
 
-  const memories = await readMemoryStore();
-  const cityMemories = memories[payload.cityId] ?? [];
-  const memoryIndex = cityMemories.findIndex((memory) => memory.id === payload.memoryId);
+  try {
+    let previousStore: MemoryStore = {};
 
-  if (memoryIndex === -1) {
-    return NextResponse.json({ error: "Memory not found" }, { status: 404 });
+    const { value: nextMemories } = await updateJsonValue<MemoryStore>({
+      cloudKey: memoryStoreKey,
+      fallback: {},
+      readLocal: readMemoryStore,
+      writeLocal: writeMemoryStore,
+      mutate: (current) => {
+        const store = normalizeCurrentStore(current);
+        previousStore = store;
+
+        const cityMemories = store[payload.value.cityId] ?? [];
+        if (!cityMemories.some((memory) => memory.id === payload.value.memoryId)) {
+          throw new MemoryNotFoundError();
+        }
+
+        const nextCityMemories = cityMemories.filter((memory) => memory.id !== payload.value.memoryId);
+        const nextStore = { ...store };
+
+        if (nextCityMemories.length > 0) nextStore[payload.value.cityId] = nextCityMemories;
+        else delete nextStore[payload.value.cityId];
+
+        return nextStore;
+      },
+    });
+
+    await deleteStoredAssets(
+      removedAssets(collectMemoryAssets(previousStore), collectMemoryAssets(nextMemories)),
+      ["memories/"],
+    );
+
+    return NextResponse.json({ memories: nextMemories });
+  } catch (error) {
+    return respondToStoreError(error);
   }
-
-  const nextCityMemories = cityMemories.filter((memory) => memory.id !== payload.memoryId);
-  const nextMemories = { ...memories };
-
-  if (nextCityMemories.length > 0) nextMemories[payload.cityId] = nextCityMemories;
-  else delete nextMemories[payload.cityId];
-
-  await writeMemoryStore(nextMemories);
-
-  return NextResponse.json({ memories: nextMemories });
 }

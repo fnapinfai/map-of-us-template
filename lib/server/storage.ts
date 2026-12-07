@@ -1,6 +1,20 @@
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from "crypto";
-import { S3Client, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
+import { mkdir, rename, writeFile } from "fs/promises";
+import path from "path";
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { STORED_ASSET_PREFIXES, storedAssetKey } from "./assetCleanup";
+import {
+  updateJsonWithRetry,
+  type ConditionalSnapshot,
+  type ConditionalStore,
+} from "./conditionalStore";
+import { decodeDataImage } from "./imageValidation";
 
 const shouldUseLocalFileStorage = process.env.MAP_OF_US_STORAGE_MODE === "local";
 
@@ -155,7 +169,98 @@ export async function writeJsonValue<T>(key: string, value: T): Promise<T> {
   return value;
 }
 
-const dataUrlPattern = /^data:([^;]+);base64,(.+)$/;
+const r2JsonStore: ConditionalStore = {
+  async read<T>(key: string, fallback: T): Promise<ConditionalSnapshot<T>> {
+    const client = getS3Client();
+    if (!client) return { value: fallback, etag: null };
+
+    try {
+      const response = await client.send(
+        new GetObjectCommand({
+          Bucket: r2Bucket,
+          Key: storeObjectKey(key),
+        }),
+      );
+
+      const body = await response.Body?.transformToByteArray();
+      if (!body) return { value: fallback, etag: null };
+
+      return {
+        value: openStoreValue(new TextDecoder().decode(body)) as T,
+        etag: response.ETag ?? null,
+      };
+    } catch (error) {
+      if ((error as { name?: string }).name === "NoSuchKey") return { value: fallback, etag: null };
+      throw error;
+    }
+  },
+
+  async write<T>(key: string, value: T, etag: string | null): Promise<void> {
+    const client = getS3Client();
+    if (!client) return;
+
+    await client.send(
+      new PutObjectCommand({
+        Bucket: r2Bucket,
+        Key: storeObjectKey(key),
+        Body: Buffer.from(JSON.stringify(sealStoreValue(value)), "utf8"),
+        ContentType: "application/json",
+        ...(etag ? { IfMatch: etag } : { IfNoneMatch: "*" }),
+      }),
+    );
+  },
+};
+
+const localWriteQueues = new Map<string, Promise<unknown>>();
+
+type UpdateJsonValueOptions<TNext> = {
+  cloudKey: string;
+  fallback: unknown;
+  readLocal: () => Promise<unknown>;
+  writeLocal: (value: TNext) => Promise<void>;
+  mutate: (current: unknown) => TNext | Promise<TNext>;
+};
+
+/**
+ * Read-modify-write a JSON store. Cloud storage uses ETag conditional writes
+ * and retries on 412 so concurrent devices merge instead of overwriting each
+ * other; local storage is serialized in-process.
+ */
+export async function updateJsonValue<TNext>(
+  options: UpdateJsonValueOptions<TNext>,
+): Promise<{ value: TNext; previous: unknown }> {
+  if (isCloudStorageConfigured) {
+    return updateJsonWithRetry(
+      r2JsonStore,
+      options.cloudKey,
+      options.fallback,
+      options.mutate,
+      { retries: 3 },
+    );
+  }
+
+  const run = async () => {
+    const previous = await options.readLocal();
+    const value = await options.mutate(previous);
+    await options.writeLocal(value);
+
+    return { value, previous };
+  };
+
+  const previousRun = localWriteQueues.get(options.cloudKey) ?? Promise.resolve();
+  const currentRun = previousRun.then(run, run);
+  localWriteQueues.set(options.cloudKey, currentRun.catch(() => undefined));
+
+  return currentRun;
+}
+
+export async function writeJsonFileAtomic(filePath: string, value: unknown) {
+  await mkdir(path.dirname(filePath), { recursive: true });
+
+  const tempPath = `${filePath}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
+  await writeFile(tempPath, `${JSON.stringify(value, null, 2)}\n`, "utf8");
+  await rename(tempPath, filePath);
+}
 
 const extensionByMime = new Map([
   ["image/jpeg", "jpg"],
@@ -168,14 +273,19 @@ export function isDataImageUrl(value: string) {
   return value.startsWith("data:image/");
 }
 
-const randomFileName = () =>
-  `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+const randomFileName = () => randomBytes(16).toString("hex");
 
-export async function uploadDataImage(
-  value: string,
-  pathPrefix: string,
-  fallbackFileName: string,
-) {
+const sanitizePathPrefix = (pathPrefix: string) => {
+  const safe = pathPrefix
+    .split("/")
+    .map((segment) => segment.replace(/[^a-zA-Z0-9._-]/g, "_"))
+    .filter((segment) => segment.length > 0 && segment !== "." && segment !== "..")
+    .join("/");
+
+  return safe || "uploads";
+};
+
+export async function uploadDataImage(value: string, pathPrefix: string) {
   const client = getS3Client();
   if (!client || !isDataImageUrl(value)) return value;
 
@@ -183,24 +293,64 @@ export async function uploadDataImage(
     throw new Error("R2_PUBLIC_BASE_URL is required to upload images.");
   }
 
-  const match = dataUrlPattern.exec(value);
-  if (!match) return value;
+  const decoded = decodeDataImage(value);
+  if (!decoded) {
+    throw new Error("图片格式不受支持，或单张图片超过 3MB 上限。");
+  }
 
-  const [, mimeType, base64] = match;
-  const extension = extensionByMime.get(mimeType) ?? "png";
-  const filePath = `${pathPrefix}/${randomFileName()}.${extension}`.replaceAll(/\/+/g, "/");
-  const bytes = Buffer.from(base64, "base64");
+  const extension = extensionByMime.get(decoded.mime);
+  if (!extension) {
+    throw new Error("图片格式不受支持。");
+  }
 
+  const filePath = `${sanitizePathPrefix(pathPrefix)}/${randomFileName()}.${extension}`;
   await client.send(
     new PutObjectCommand({
       Bucket: r2Bucket,
       Key: filePath,
-      Body: bytes,
-      ContentType: mimeType,
+      Body: decoded.bytes,
+      ContentType: decoded.mime,
     }),
   );
 
   return `${r2PublicBaseUrl.replace(/\/+$/, "")}/${filePath}`;
+}
+
+export async function deleteStoredAsset(
+  value: string,
+  allowedPrefixes: readonly string[] = STORED_ASSET_PREFIXES,
+): Promise<boolean> {
+  const key = storedAssetKey(value, r2PublicBaseUrl, allowedPrefixes);
+  if (!key) return false;
+
+  const client = getS3Client();
+  if (!client) return false;
+
+  try {
+    await client.send(
+      new DeleteObjectCommand({
+        Bucket: r2Bucket,
+        Key: key,
+      }),
+    );
+
+    return true;
+  } catch (error) {
+    console.error("[storage] failed to delete asset", {
+      key,
+      error: error instanceof Error ? error.message : String(error),
+    });
+
+    return false;
+  }
+}
+
+export async function deleteStoredAssets(
+  values: Iterable<string>,
+  allowedPrefixes: readonly string[] = STORED_ASSET_PREFIXES,
+): Promise<void> {
+  const unique = new Set(values);
+  await Promise.all([...unique].map((value) => deleteStoredAsset(value, allowedPrefixes)));
 }
 
 // Unused while images are served from a public bucket; kept for a future

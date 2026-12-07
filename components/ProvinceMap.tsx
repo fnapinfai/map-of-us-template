@@ -31,6 +31,12 @@ interface ProvinceMapProps {
   height?: number;
 }
 
+const readApiError = async (response: Response, fallback: string) => {
+  const data = (await response.json().catch(() => null)) as { error?: unknown } | null;
+
+  return typeof data?.error === "string" ? data.error : fallback;
+};
+
 type BrowserTimeout = ReturnType<Window["setTimeout"]>;
 type PhotoDraft = {
   previewUrl: string;
@@ -603,7 +609,7 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
       body: JSON.stringify({ memory }),
     });
 
-    if (!response.ok) throw new Error("Failed to save memory");
+    if (!response.ok) throw new Error(await readApiError(response, "保存失败，请稍后再试"));
 
     const data = (await response.json()) as { memory: Memory; memories: LocalMemoryStore };
 
@@ -624,7 +630,7 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
       body: JSON.stringify({ cityId, memoryId, coverImage }),
     });
 
-    if (!response.ok) throw new Error("Failed to update memory cover");
+    if (!response.ok) throw new Error(await readApiError(response, "封面保存失败，请稍后再试"));
 
     const data = (await response.json()) as { memory: Memory; memories: LocalMemoryStore };
 
@@ -645,7 +651,7 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
       body: JSON.stringify({ cityId, memoryId, memory }),
     });
 
-    if (!response.ok) throw new Error("Failed to update memory");
+    if (!response.ok) throw new Error(await readApiError(response, "保存失败，请稍后再试"));
 
     const data = (await response.json()) as { memory: Memory; memories: LocalMemoryStore };
 
@@ -666,7 +672,7 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
       body: JSON.stringify({ cityId, memoryId }),
     });
 
-    if (!response.ok) throw new Error("Failed to delete memory");
+    if (!response.ok) throw new Error(await readApiError(response, "删除失败，请稍后再试"));
 
     const data = (await response.json()) as { memories: LocalMemoryStore };
 
@@ -687,7 +693,7 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
       body: JSON.stringify({ cityId, image }),
     });
 
-    if (!response.ok) throw new Error("Failed to save city asset");
+    if (!response.ok) throw new Error(await readApiError(response, "地标图片保存失败，请重新选择"));
 
     const data = (await response.json()) as { assets: CityAssetStore };
     setCityAssets(data.assets);
@@ -702,7 +708,7 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
       body: JSON.stringify({ cityId }),
     });
 
-    if (!response.ok) throw new Error("Failed to delete city asset");
+    if (!response.ok) throw new Error(await readApiError(response, "地标图片删除失败，请稍后再试"));
 
     const data = (await response.json()) as { assets: CityAssetStore };
     setCityAssets(data.assets);
@@ -1397,8 +1403,8 @@ function MemoryCard({
     try {
       await onDelete(city.id, record.id);
       if (editingMemory?.id === record.id) resetForm(true);
-    } catch {
-      setDeleteError("删除失败，请稍后再试");
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "删除失败，请稍后再试");
     } finally {
       if (mountedRef.current) setDeletingMemoryId("");
     }
@@ -1485,8 +1491,8 @@ function MemoryCard({
           quality: landmarkPhotoQuality,
         }),
       );
-    } catch {
-      setLandmarkError("地标图片保存失败，请重新选择");
+    } catch (error) {
+      setLandmarkError(error instanceof Error ? error.message : "地标图片保存失败，请重新选择");
     } finally {
       if (mountedRef.current) setLandmarkSaving(false);
       if (landmarkInputRef.current) landmarkInputRef.current.value = "";
@@ -1508,8 +1514,8 @@ function MemoryCard({
 
     try {
       await onDeleteLandmark(city.id);
-    } catch {
-      setLandmarkError("地标图片删除失败，请稍后再试");
+    } catch (error) {
+      setLandmarkError(error instanceof Error ? error.message : "地标图片删除失败，请稍后再试");
     } finally {
       if (mountedRef.current) setLandmarkSaving(false);
     }
@@ -1554,8 +1560,8 @@ function MemoryCard({
       });
       resetForm(true);
       setFormOpen(false);
-    } catch {
-      setSaveError("保存失败，请稍后再试");
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "保存失败，请稍后再试");
     } finally {
       if (mountedRef.current) setIsSaving(false);
     }
@@ -1573,8 +1579,8 @@ function MemoryCard({
 
     try {
       await onSetCover(city.id, memory.id, photo);
-    } catch {
-      setCoverError("封面保存失败，请稍后再试");
+    } catch (error) {
+      setCoverError(error instanceof Error ? error.message : "封面保存失败，请稍后再试");
     } finally {
       if (mountedRef.current) setSettingCover("");
     }

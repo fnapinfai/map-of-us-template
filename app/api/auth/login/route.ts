@@ -6,6 +6,12 @@ import {
   type AuthRole,
   verifyPassword,
 } from "@/lib/server/auth";
+import {
+  beginLoginAttempt,
+  getClientIp,
+  recordLoginFailure,
+  recordLoginSuccess,
+} from "@/lib/server/rateLimit";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -41,9 +47,26 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Authentication is not configured" }, { status: 503 });
   }
 
-  if (!verifyPassword(payload.role, payload.password)) {
-    return NextResponse.json({ error: "Invalid password" }, { status: 401 });
+  const clientIp = getClientIp(request.headers);
+  const rateLimit = beginLoginAttempt(clientIp);
+
+  if (!rateLimit.ok) {
+    return NextResponse.json(
+      { error: rateLimit.error },
+      {
+        status: rateLimit.status,
+        headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+      },
+    );
   }
+
+  if (!verifyPassword(payload.role, payload.password)) {
+    recordLoginFailure(clientIp);
+
+    return NextResponse.json({ error: "密码不正确" }, { status: 401 });
+  }
+
+  recordLoginSuccess(clientIp);
 
   const response = NextResponse.json({ ok: true, role: payload.role });
   setAuthCookies(response, payload.role);

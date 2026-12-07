@@ -157,7 +157,7 @@ const readJsonArray = (key: string) => {
 const imageFileToSettingImage = (file: File) =>
   new Promise<string>((resolve, reject) => {
     if (!file.type.startsWith("image/")) {
-      reject(new Error("Invalid image"));
+      reject(new Error("请选择图片文件"));
       return;
     }
 
@@ -175,7 +175,7 @@ const imageFileToSettingImage = (file: File) =>
       URL.revokeObjectURL(url);
 
       if (!context) {
-        reject(new Error("Canvas unavailable"));
+        reject(new Error("浏览器无法处理这张图片"));
         return;
       }
 
@@ -187,7 +187,7 @@ const imageFileToSettingImage = (file: File) =>
 
     image.addEventListener("error", () => {
       URL.revokeObjectURL(url);
-      reject(new Error("Image read failed"));
+      reject(new Error("图片读取失败，请重新选择"));
     });
 
     image.src = url;
@@ -496,6 +496,7 @@ export function SettingsPage() {
   const [isWorking, setIsWorking] = useState(false);
   const [newEntryPassword, setNewEntryPassword] = useState("");
   const [newAdminPassword, setNewAdminPassword] = useState("");
+  const [canPersistPassword, setCanPersistPassword] = useState<boolean | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
   const cityOptions = useMemo(
     () =>
@@ -557,6 +558,28 @@ export function SettingsPage() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!isAdmin) return;
+
+    let cancelled = false;
+
+    void fetch("/api/auth/password", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) return null;
+        const data = (await response.json().catch(() => null)) as { canPersist?: unknown } | null;
+
+        return typeof data?.canPersist === "boolean" ? data.canPersist : null;
+      })
+      .then((value) => {
+        if (!cancelled) setCanPersistPassword(value);
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin]);
+
   const updateLoginPhoto = async (slotId: string, event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!isAdmin) {
@@ -574,8 +597,8 @@ export function SettingsPage() {
       await writeLoginPhoto(slotId, image);
       setLoginPhotos(await readLoginPhotos());
       setStatus("登录照片已更新");
-    } catch {
-      setStatus("登录照片更新失败，请选择一张图片");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "登录照片更新失败，请选择一张图片");
     } finally {
       setIsWorking(false);
       event.target.value = "";
@@ -593,7 +616,7 @@ export function SettingsPage() {
         setLoginPhotos(await readLoginPhotos());
         setStatus("登录照片已恢复默认");
       })
-      .catch(() => setStatus("登录照片恢复失败，请稍后再试"));
+      .catch((error) => setStatus(error instanceof Error ? error.message : "登录照片恢复失败，请稍后再试"));
   };
 
   const updateLoginPhotoText = (slotId: string, field: keyof LoginPhotoText, value: string) => {
@@ -617,7 +640,7 @@ export function SettingsPage() {
     setAppSettings(nextSettings);
     void writeLoginPhotoText(slotId, nextText)
       .then(() => setStatus("登录文字已更新"))
-      .catch(() => setStatus("登录文字更新失败，请稍后再试"));
+      .catch((error) => setStatus(error instanceof Error ? error.message : "登录文字更新失败，请稍后再试"));
   };
 
   const resetLoginPhotoText = (slotId: string) => {
@@ -632,7 +655,7 @@ export function SettingsPage() {
     setAppSettings({ ...appSettings, loginPhotoTexts: nextTexts });
     void deleteLoginPhotoText(slotId)
       .then(() => setStatus("登录文字已恢复默认"))
-      .catch(() => setStatus("登录文字恢复失败，请稍后再试"));
+      .catch((error) => setStatus(error instanceof Error ? error.message : "登录文字恢复失败，请稍后再试"));
   };
 
   const anniversaryDate = appSettings.anniversaryDate ?? "";
@@ -676,8 +699,8 @@ export function SettingsPage() {
       const image = await imageFileToSettingImage(file);
       updateBasicSetting({ coupleLogo: image });
       setStatus("头像 logo 已更新");
-    } catch {
-      setStatus("头像 logo 更新失败，请选择一张图片");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "头像 logo 更新失败，请选择一张图片");
     } finally {
       setIsWorking(false);
       event.target.value = "";
@@ -704,8 +727,12 @@ export function SettingsPage() {
       setStatus("请输入新密码");
       return;
     }
-    if (target === "site" && !/^\d{4,8}$/.test(trimmed)) {
-      setStatus("进入密码请用 4-8 位数字（你们在一起的日期，如 1223）");
+    if (target === "site" && !/^\d{4}$/.test(trimmed)) {
+      setStatus("进入密码必须是 4 位数字（例如 1223）");
+      return;
+    }
+    if (target === "admin" && (trimmed.length < 6 || trimmed.length > 64 || /\s/.test(trimmed))) {
+      setStatus("管理员密码需为 6-64 位，且不能包含空格");
       return;
     }
 
@@ -717,13 +744,26 @@ export function SettingsPage() {
     }).catch(() => null);
     setIsWorking(false);
 
-    if (response?.ok) {
+    if (!response) {
+      setStatus("网络异常，请稍后重试");
+      return;
+    }
+
+    const data = (await response.json().catch(() => null)) as { error?: string } | null;
+
+    if (response.ok) {
       setStatus(target === "site" ? "进入密码已修改" : "管理员密码已修改");
       if (target === "site") setNewEntryPassword("");
       else setNewAdminPassword("");
-    } else {
-      setStatus("密码修改失败，请重试");
+      return;
     }
+
+    if (response.status === 403) {
+      setStatus("管理员会话已过期，请重新开启管理员模式");
+      return;
+    }
+
+    setStatus(data?.error ?? "密码修改失败，请重试");
   };
 
   const exportLocalData = async () => {
@@ -929,6 +969,11 @@ export function SettingsPage() {
             <p className="mt-2 text-sm leading-6 text-[#5A6670]/62">
               修改打开应用的进入密码和管理员密码。修改后立即生效，下次打开也用新密码。需要先开启管理员模式。
             </p>
+            {canPersistPassword === false && (
+              <p className="mt-2 rounded-[7px] border border-[#E8B8C2]/60 bg-[#F5DCE0]/40 px-3 py-2 text-xs font-semibold leading-5 text-[#8A5A64]">
+                当前为云端部署，密码由 Vercel 环境变量管理。请前往 Vercel 后台修改 SITE_PASSWORD / ADMIN_PASSWORD 后重新部署。
+              </p>
+            )}
           </div>
 
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -938,16 +983,17 @@ export function SettingsPage() {
                 <input
                   className="min-h-10 w-full rounded-[7px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/70 px-3 text-sm text-[#5A6670] outline-none transition focus:border-[#A8C8DC] focus:bg-white disabled:opacity-50"
                   value={newEntryPassword}
-                  onChange={(event) => setNewEntryPassword(event.target.value.replace(/\D/g, "").slice(0, 8))}
+                  onChange={(event) => setNewEntryPassword(event.target.value.replace(/\D/g, "").slice(0, 4))}
                   inputMode="numeric"
                   placeholder="如 1223"
+                  maxLength={4}
                   disabled={!isAdmin}
                 />
                 <button
                   type="button"
                   className="shrink-0 rounded-[7px] bg-[#F5DCE0] px-4 py-2 text-sm font-semibold text-[#E8B8C2] transition hover:bg-[#E8B8C2] hover:text-[#FAFBF7] disabled:opacity-50"
                   onClick={() => void savePassword("site", newEntryPassword)}
-                  disabled={!isAdmin || isWorking}
+                  disabled={!isAdmin || isWorking || canPersistPassword === false}
                 >
                   保存
                 </button>
@@ -969,7 +1015,7 @@ export function SettingsPage() {
                   type="button"
                   className="shrink-0 rounded-[7px] bg-[#F5DCE0] px-4 py-2 text-sm font-semibold text-[#E8B8C2] transition hover:bg-[#E8B8C2] hover:text-[#FAFBF7] disabled:opacity-50"
                   onClick={() => void savePassword("admin", newAdminPassword)}
-                  disabled={!isAdmin || isWorking}
+                  disabled={!isAdmin || isWorking || canPersistPassword === false}
                 >
                   保存
                 </button>

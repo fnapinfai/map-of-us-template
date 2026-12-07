@@ -217,13 +217,19 @@ export const readLoginPhoto = async (slotId: string): Promise<string | undefined
   return photos[slotId];
 };
 
+const readApiError = async (response: Response, fallback: string) => {
+  const data = (await response.json().catch(() => null)) as { error?: unknown } | null;
+
+  return typeof data?.error === "string" ? data.error : fallback;
+};
+
 export const writeLoginPhoto = async (slotId: string, image: string): Promise<void> => {
   const response = await fetch(apiEndpoint, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ slotId, image }),
   });
-  if (!response.ok) throw new Error(`writeLoginPhoto failed (${response.status})`);
+  if (!response.ok) throw new Error(await readApiError(response, `writeLoginPhoto failed (${response.status})`));
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent(loginPhotosUpdatedEvent));
   }
@@ -235,7 +241,7 @@ export const writeLoginPhotoText = async (slotId: string, text: LoginPhotoText):
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ slotId, text }),
   });
-  if (!response.ok) throw new Error(`writeLoginPhotoText failed (${response.status})`);
+  if (!response.ok) throw new Error(await readApiError(response, `writeLoginPhotoText failed (${response.status})`));
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent(loginPhotosUpdatedEvent));
   }
@@ -247,7 +253,7 @@ export const deleteLoginPhoto = async (slotId: string): Promise<void> => {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ slotId }),
   });
-  if (!response.ok) throw new Error(`deleteLoginPhoto failed (${response.status})`);
+  if (!response.ok) throw new Error(await readApiError(response, `deleteLoginPhoto failed (${response.status})`));
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent(loginPhotosUpdatedEvent));
   }
@@ -259,7 +265,7 @@ export const deleteLoginPhotoText = async (slotId: string): Promise<void> => {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ slotId, kind: "text" }),
   });
-  if (!response.ok) throw new Error(`deleteLoginPhotoText failed (${response.status})`);
+  if (!response.ok) throw new Error(await readApiError(response, `deleteLoginPhotoText failed (${response.status})`));
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent(loginPhotosUpdatedEvent));
   }

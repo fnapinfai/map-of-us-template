@@ -1,13 +1,17 @@
-import { mkdir, readFile, writeFile } from "fs/promises";
-import path from "path";
+import { readFile } from "fs/promises";
 import { NextResponse, type NextRequest } from "next/server";
 import {
   assertWritableStorageConfigured,
+  deleteStoredAssets,
   isCloudStorageConfigured,
   readJsonValue,
+  updateJsonValue,
   uploadDataImage,
-  writeJsonValue,
+  writeJsonFileAtomic,
 } from "@/lib/server/storage";
+import { StoreConflictError } from "@/lib/server/conditionalStore";
+import { isStoredImageValue, validateImageValue } from "@/lib/server/imageValidation";
+import { collectLoginPhotoAssets, removedAssets } from "@/lib/server/assetCleanup";
 import { isLocalPrivacyRequest } from "@/lib/localPrivacy";
 import { getMissingAuthEnv, requireAdminSession } from "@/lib/server/auth";
 import { getPrivateDataFilePath } from "@/lib/server/dataDir";
@@ -25,20 +29,16 @@ type LoginPhotoStore = {
   texts: Record<string, LoginPhotoText>;
 };
 
+type ParseResult<T> = { ok: true; value: T } | { ok: false; status: number; error: string };
+
 const loginPhotoStorePath = getPrivateDataFilePath("loginPhotos.private.json");
 const loginPhotoStoreKey = "login-photos";
-const imageMaxLength = 12_000_000;
 const slotIdPattern = /^[a-z0-9_-]{1,40}$/i;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const isAllowedImage = (value: string) =>
-  value.length <= imageMaxLength &&
-  (value.startsWith("/photos/") ||
-    value.startsWith("/sprites/") ||
-    value.startsWith("https://") ||
-    value.startsWith("data:image/"));
+const isAllowedImage = (value: string) => isStoredImageValue(value);
 
 function normalizePhotoMap(value: unknown): Record<string, string> {
   if (!isRecord(value)) return {};
@@ -95,51 +95,75 @@ async function readLoginPhotoStore(): Promise<LoginPhotoStore> {
 }
 
 async function writeLoginPhotoStore(store: LoginPhotoStore) {
-  if (isCloudStorageConfigured) {
-    await writeJsonValue(loginPhotoStoreKey, store);
-    return;
-  }
-
-  await mkdir(path.dirname(loginPhotoStorePath), { recursive: true });
-  await writeFile(loginPhotoStorePath, `${JSON.stringify(store, null, 2)}\n`, "utf8");
+  await writeJsonFileAtomic(loginPhotoStorePath, store);
 }
 
 function parseLoginPhotoPayload(
   payload: unknown,
-): { slotId: string; image: string } | { slotId: string; text: LoginPhotoText } | null {
-  if (!isRecord(payload)) return null;
+): ParseResult<{ slotId: string; image: string } | { slotId: string; text: LoginPhotoText }> {
+  if (!isRecord(payload)) {
+    return { ok: false, status: 400, error: "登录照片数据格式不正确" };
+  }
 
   const slotId = payload.slotId;
   const image = payload.image;
   const text = payload.text;
 
   if (typeof slotId !== "string" || !slotIdPattern.test(slotId)) {
-    return null;
+    return { ok: false, status: 400, error: "登录照片槽位不正确" };
   }
 
   if (typeof image === "string") {
-    if (!isAllowedImage(image)) return null;
-    return { slotId, image };
+    const validation = validateImageValue(image);
+    if (!validation.ok) return validation;
+
+    return { ok: true, value: { slotId, image } };
   }
 
   if (isRecord(text)) {
     const normalizedText = normalizeTextMap({ [slotId]: text })[slotId];
-    if (!normalizedText) return null;
-    return { slotId, text: normalizedText };
+    if (!normalizedText) {
+      return { ok: false, status: 400, error: "登录文字不能为空" };
+    }
+
+    return { ok: true, value: { slotId, text: normalizedText } };
   }
 
-  return null;
+  return { ok: false, status: 400, error: "登录照片数据格式不正确" };
 }
 
-function parseSlotPayload(payload: unknown) {
-  if (!isRecord(payload) || typeof payload.slotId !== "string") return null;
-  if (!slotIdPattern.test(payload.slotId)) return null;
+function parseSlotPayload(payload: unknown): ParseResult<{ slotId: string; kind: "photo" | "text" }> {
+  if (!isRecord(payload) || typeof payload.slotId !== "string" || !slotIdPattern.test(payload.slotId)) {
+    return { ok: false, status: 400, error: "登录照片槽位不正确" };
+  }
 
   return {
-    slotId: payload.slotId,
-    kind: payload.kind === "text" ? "text" : "photo",
+    ok: true,
+    value: {
+      slotId: payload.slotId,
+      kind: payload.kind === "text" ? "text" : "photo",
+    },
   };
 }
+
+const validateStoredPhotoImages = (value: Record<string, unknown>): ParseResult<void> => {
+  for (const image of Object.values(value)) {
+    if (typeof image !== "string") continue;
+
+    const validation = validateImageValue(image);
+    if (!validation.ok) return validation;
+  }
+
+  return { ok: true, value: undefined };
+};
+
+const respondToStoreError = (error: unknown) => {
+  if (error instanceof StoreConflictError) {
+    return NextResponse.json({ error: error.message }, { status: 409 });
+  }
+
+  throw error;
+};
 
 export async function GET(request: NextRequest) {
   // These 9 photos are placeholders shown on the pre-login unlock screen, so
@@ -173,27 +197,64 @@ export async function PUT(request: NextRequest) {
   }
 
   const payload = parseLoginPhotoPayload(await request.json().catch(() => null));
-
-  if (!payload) {
-    return NextResponse.json({ error: "Invalid login photo payload" }, { status: 400 });
+  if (!payload.ok) {
+    return NextResponse.json({ error: payload.error }, { status: payload.status });
   }
 
-  const store = await readLoginPhotoStore();
+  const loginPhoto = payload.value;
 
-  if ("image" in payload) {
-    const image = await uploadDataImage(payload.image, `login-photos/${payload.slotId}`, "cover");
-    const nextStore = { ...store, photos: { ...store.photos, [payload.slotId]: image } };
+  if ("image" in loginPhoto) {
+    const image = await uploadDataImage(loginPhoto.image, `login-photos/${loginPhoto.slotId}`);
 
-    await writeLoginPhotoStore(nextStore);
+    try {
+      let previousStore: LoginPhotoStore = { photos: {}, texts: {} };
+
+      const { value: nextStore } = await updateJsonValue<LoginPhotoStore>({
+        cloudKey: loginPhotoStoreKey,
+        fallback: {},
+        readLocal: readLoginPhotoStore,
+        writeLocal: writeLoginPhotoStore,
+        mutate: (current) => {
+          previousStore = normalizeLoginPhotoStore(current);
+
+          return {
+            ...previousStore,
+            photos: { ...previousStore.photos, [loginPhoto.slotId]: image },
+          };
+        },
+      });
+
+      await deleteStoredAssets(
+        removedAssets(collectLoginPhotoAssets(previousStore), collectLoginPhotoAssets(nextStore)),
+        ["login-photos/"],
+      );
+
+      return NextResponse.json(nextStore);
+    } catch (error) {
+      return respondToStoreError(error);
+    }
+  }
+
+  try {
+    const { value: nextStore } = await updateJsonValue<LoginPhotoStore>({
+      cloudKey: loginPhotoStoreKey,
+      fallback: {},
+      readLocal: readLoginPhotoStore,
+      writeLocal: writeLoginPhotoStore,
+      mutate: (current) => {
+        const previousStore = normalizeLoginPhotoStore(current);
+
+        return {
+          ...previousStore,
+          texts: { ...previousStore.texts, [loginPhoto.slotId]: loginPhoto.text },
+        };
+      },
+    });
 
     return NextResponse.json(nextStore);
+  } catch (error) {
+    return respondToStoreError(error);
   }
-
-  const nextStore = { ...store, texts: { ...store.texts, [payload.slotId]: payload.text } };
-
-  await writeLoginPhotoStore(nextStore);
-
-  return NextResponse.json(nextStore);
 }
 
 export async function PATCH(request: NextRequest) {
@@ -215,24 +276,52 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "Invalid login photo store payload" }, { status: 400 });
   }
 
-  const currentStore = await readLoginPhotoStore();
+  if (isRecord(payload.photos)) {
+    const imageCheck = validateStoredPhotoImages(payload.photos);
+    if (!imageCheck.ok) {
+      return NextResponse.json({ error: imageCheck.error }, { status: imageCheck.status });
+    }
+  }
+
   const normalizedPhotos = normalizePhotoMap(payload.photos);
-  const nextPhotos = Object.fromEntries(
+  const uploadedPhotos = Object.fromEntries(
     await Promise.all(
       Object.entries(normalizedPhotos).map(async ([slotId, image]) => [
         slotId,
-        await uploadDataImage(image, `login-photos/${slotId}`, "cover"),
+        await uploadDataImage(image, `login-photos/${slotId}`),
       ]),
     ),
   );
-  const nextStore = {
-    photos: isRecord(payload.photos) ? nextPhotos : currentStore.photos,
-    texts: isRecord(payload.texts) ? normalizeTextMap(payload.texts) : currentStore.texts,
-  };
+  const hasPhotos = isRecord(payload.photos);
+  const hasTexts = isRecord(payload.texts);
 
-  await writeLoginPhotoStore(nextStore);
+  try {
+    let previousStore: LoginPhotoStore = { photos: {}, texts: {} };
 
-  return NextResponse.json(nextStore);
+    const { value: nextStore } = await updateJsonValue<LoginPhotoStore>({
+      cloudKey: loginPhotoStoreKey,
+      fallback: {},
+      readLocal: readLoginPhotoStore,
+      writeLocal: writeLoginPhotoStore,
+      mutate: (current) => {
+        previousStore = normalizeLoginPhotoStore(current);
+
+        return {
+          photos: hasPhotos ? uploadedPhotos : previousStore.photos,
+          texts: hasTexts ? normalizeTextMap(payload.texts) : previousStore.texts,
+        };
+      },
+    });
+
+    await deleteStoredAssets(
+      removedAssets(collectLoginPhotoAssets(previousStore), collectLoginPhotoAssets(nextStore)),
+      ["login-photos/"],
+    );
+
+    return NextResponse.json(nextStore);
+  } catch (error) {
+    return respondToStoreError(error);
+  }
 }
 
 export async function DELETE(request: NextRequest) {
@@ -249,24 +338,40 @@ export async function DELETE(request: NextRequest) {
   }
 
   const payload = parseSlotPayload(await request.json().catch(() => null));
-
-  if (!payload) {
-    return NextResponse.json({ error: "Invalid login photo payload" }, { status: 400 });
+  if (!payload.ok) {
+    return NextResponse.json({ error: payload.error }, { status: payload.status });
   }
 
-  const store = await readLoginPhotoStore();
-  const nextStore = {
-    photos: { ...store.photos },
-    texts: { ...store.texts },
-  };
+  try {
+    let previousStore: LoginPhotoStore = { photos: {}, texts: {} };
 
-  if (payload.kind === "text") {
-    delete nextStore.texts[payload.slotId];
-  } else {
-    delete nextStore.photos[payload.slotId];
+    const { value: nextStore } = await updateJsonValue<LoginPhotoStore>({
+      cloudKey: loginPhotoStoreKey,
+      fallback: {},
+      readLocal: readLoginPhotoStore,
+      writeLocal: writeLoginPhotoStore,
+      mutate: (current) => {
+        previousStore = normalizeLoginPhotoStore(current);
+
+        const next = {
+          photos: { ...previousStore.photos },
+          texts: { ...previousStore.texts },
+        };
+
+        if (payload.value.kind === "text") delete next.texts[payload.value.slotId];
+        else delete next.photos[payload.value.slotId];
+
+        return next;
+      },
+    });
+
+    await deleteStoredAssets(
+      removedAssets(collectLoginPhotoAssets(previousStore), collectLoginPhotoAssets(nextStore)),
+      ["login-photos/"],
+    );
+
+    return NextResponse.json(nextStore);
+  } catch (error) {
+    return respondToStoreError(error);
   }
-
-  await writeLoginPhotoStore(nextStore);
-
-  return NextResponse.json(nextStore);
 }
