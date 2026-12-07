@@ -9,6 +9,7 @@ import {
   Maximize2,
   Minimize2,
   Minus,
+  Mountain,
   Pencil,
   Plus,
   RotateCcw,
@@ -263,7 +264,28 @@ const previewMarkerLayout = {
   labelY: 12,
 };
 
+const hikeMarkerLayout = {
+  width: 68,
+  height: 58,
+  iconSize: 30,
+  iconX: -15,
+  iconY: -27,
+  labelX: -22,
+  labelY: 6,
+};
+
+const hikeSelectedMarkerLayout = {
+  width: 132,
+  height: 110,
+  iconSize: 64,
+  iconX: -32,
+  iconY: -66,
+  labelX: -34,
+  labelY: -2,
+};
+
 const getMarkerLayout = (city: City, selected: boolean) => {
+  if (city.kind === "hike") return selected ? hikeSelectedMarkerLayout : hikeMarkerLayout;
   if (city.sprite === cityFallbackSprite) return compactMarkerLayout;
   if (!selected) return previewMarkerLayout;
 
@@ -1009,10 +1031,10 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
         onPointerDown={(event) => event.stopPropagation()}
         onPointerMove={(event) => event.stopPropagation()}
         onWheel={(event) => event.stopPropagation()}
-        aria-label={`${province.name}城市列表`}
+        aria-label={`${province.name}地点列表`}
       >
         <div className="mb-2 flex items-baseline justify-between gap-2">
-          <h2 className="text-sm font-semibold text-[#5A6670]">城市</h2>
+          <h2 className="text-sm font-semibold text-[#5A6670]">地点</h2>
           <span className="text-xs font-medium text-[#5A6670]/54">{provinceCities.length}</span>
         </div>
         <div className="max-h-[430px] space-y-1 overflow-y-auto pr-1">
@@ -1032,11 +1054,18 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
                 onClick={() => handleSelectCity(city.id, lit)}
               >
                 <span className="flex min-w-0 items-center gap-2">
-                  <span
-                    className={`h-2.5 w-2.5 shrink-0 rounded-full border-2 border-[#FAFBF7] ${
-                      lit ? "bg-[#E8B8C2] shadow-[0_0_10px_rgba(232,184,194,0.55)]" : "bg-[#D8DDD8]"
-                    }`}
-                  />
+                  {city.kind === "hike" ? (
+                    <Mountain
+                      className={`h-3.5 w-3.5 shrink-0 ${lit ? "text-[#E8B8C2]" : "text-[#5A6670]/38"}`}
+                      strokeWidth={2.2}
+                    />
+                  ) : (
+                    <span
+                      className={`h-2.5 w-2.5 shrink-0 rounded-full border-2 border-[#FAFBF7] ${
+                        lit ? "bg-[#E8B8C2] shadow-[0_0_10px_rgba(232,184,194,0.55)]" : "bg-[#D8DDD8]"
+                      }`}
+                    />
+                  )}
                   <span className="truncate font-semibold">{city.name}</span>
                 </span>
                 <span className={`shrink-0 text-[11px] ${lit ? "text-[#E8B8C2]/80" : "text-[#5A6670]/40"}`}>
@@ -1506,10 +1535,17 @@ function MemoryCard({
           <h2 className="flex items-center gap-2 text-xl font-semibold">
             <span className={`h-3 w-3 rounded-sm ${isLit ? "bg-[#E8B8C2]" : "bg-[#D8DDD8]"}`} />
             {city.name}
-            <span className="text-sm font-normal text-[#5A6670]/62">{city.nameEn}</span>
+            {city.kind !== "hike" && city.nameEn !== city.name && (
+              <span className="text-sm font-normal text-[#5A6670]/62">{city.nameEn}</span>
+            )}
           </h2>
-          <p className="mt-3 text-sm text-[#5A6670]/76">
+          <p className="mt-3 flex items-center gap-2 text-sm text-[#5A6670]/76">
             {memory?.date ?? "添加回忆后点亮"}
+            {city.kind === "hike" && (
+              <span className="rounded-full bg-[#D6E8F0]/70 px-2 py-0.5 text-[11px] font-semibold text-[#5A6670]/70">
+                爬山
+              </span>
+            )}
           </p>
           {!isAdmin && (
             <p className="mt-2 text-xs font-semibold text-[#5A6670]/42">管理员锁定，无法修改回忆</p>
@@ -1519,7 +1555,7 @@ function MemoryCard({
           <button
             className="grid h-8 w-8 place-items-center rounded-[6px] text-[#5A6670]/62 transition hover:bg-[#D6E8F0]/32 hover:text-[#A8C8DC]"
             onClick={() => setExpanded((value) => !value)}
-            aria-label={expanded ? "收起城市记录面板" : "展开城市记录面板"}
+            aria-label={expanded ? "收起地点记录面板" : "展开地点记录面板"}
             type="button"
           >
             {expanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
@@ -1566,7 +1602,7 @@ function MemoryCard({
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-semibold text-[#5A6670]/72">地图地标图</p>
                 <p className="mt-1 text-[11px] leading-4 text-[#5A6670]/46">
-                  上传后会显示在省份地图里，不需要先点亮城市。
+                  上传后会显示在省份地图里，不需要先点亮地点。
                 </p>
               </div>
             </div>
@@ -1653,7 +1689,7 @@ function MemoryCard({
           {coverError && <p className="mt-2 text-xs text-[#E8B8C2]">{coverError}</p>}
 
           <p className="mt-4 text-sm leading-6 text-[#5A6670]/82">
-            {memory?.text ?? "写下第一段回忆后，这座城市会被点亮。"}
+            {memory?.text ?? `写下第一段回忆后，这座${city.kind === "hike" ? "山" : "城市"}会被点亮。`}
           </p>
           {memory && localMemoryIds.has(memory.id) && (
             <div className="mt-4 flex gap-2">

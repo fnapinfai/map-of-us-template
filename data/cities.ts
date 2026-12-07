@@ -1,3 +1,7 @@
+import { hikingSpots } from "@/data/hiking";
+
+export type CityKind = "city" | "hike";
+
 export interface City {
   id: string;
   name: string;
@@ -8,9 +12,11 @@ export interface City {
   lat: number;
   sprite: string;
   visited: boolean;
+  kind?: CityKind;
 }
 
 export const cityFallbackSprite = "/sprites/icons/city-dot.svg";
+export const hikingSprite = "/sprites/icons/mountain.svg";
 
 const initialVisitedCityIds = new Set<string>();
 
@@ -483,11 +489,19 @@ const cityData = [
   { id: "macau", name: "澳门", nameEn: "Macau", provinceId: "macau", landmark: "大三巴", lng: 113.549, lat: 22.198 },
 ] satisfies Array<Omit<City, "sprite" | "visited">>;
 
-export const cities: City[] = cityData.map((city) => ({
-  ...city,
-  sprite: citySpriteIds.has(city.id) ? `/sprites/cities/${city.id}.png` : cityFallbackSprite,
-  visited: initialVisitedCityIds.has(city.id),
-}));
+export const cities: City[] = [
+  ...cityData.map((city) => ({
+    ...city,
+    sprite: citySpriteIds.has(city.id) ? `/sprites/cities/${city.id}.png` : cityFallbackSprite,
+    visited: initialVisitedCityIds.has(city.id),
+  })),
+  ...hikingSpots.map((spot) => ({
+    ...spot,
+    sprite: hikingSprite,
+    visited: false,
+    kind: "hike" as const,
+  })),
+];
 
 export const visitedCityCount = cities.filter((city) => city.visited).length;
 

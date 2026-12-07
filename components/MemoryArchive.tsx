@@ -177,13 +177,13 @@ export default function MemoryArchive() {
                 <h1 className="text-[34px] font-semibold leading-tight text-[#5A6670]">回忆记录</h1>
               </div>
               <p className="mt-2 text-sm font-medium text-[#5A6670]/58">
-                {view === "city" ? "按城市整理我们的足迹" : "按时间从新到旧排列"}
+                {view === "city" ? "按地点整理我们的足迹" : "按时间从新到旧排列"}
               </p>
             </div>
 
             <div className="flex items-center gap-3">
               <div className="rounded-[8px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/72 px-4 py-2 text-sm font-semibold text-[#5A6670]/62 shadow-[0_8px_24px_rgba(90,102,112,0.08)] backdrop-blur">
-                {memoryItems.length} 条 · {cityCount} 城
+                {memoryItems.length} 条 · {cityCount} 个地点
               </div>
               <div className="flex rounded-[8px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/72 p-1 shadow-[0_8px_24px_rgba(90,102,112,0.08)] backdrop-blur">
                 {(["city", "timeline"] as const).map((mode) => (

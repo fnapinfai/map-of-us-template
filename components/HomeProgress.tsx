@@ -465,7 +465,7 @@ function AlbumProgressCard() {
 
           <div>
             <div className="flex items-end justify-between gap-3">
-              <div className="text-sm text-[#5A6670]/68">已留下回忆城市</div>
+              <div className="text-sm text-[#5A6670]/68">已留下回忆地点</div>
               <div className="text-sm font-semibold text-[#5A6670]">
                 <span className="text-xl text-[#A8C8DC]">{progress.cityCount}</span>
                 <span className="ml-1 text-[#5A6670]/46">/ {cities.length}</span>
@@ -655,7 +655,7 @@ export function ProvinceProgressBadge({
     <div className="hidden items-center gap-2 rounded-[8px] border border-[#D8DDD8]/90 bg-[#FAFBF7]/70 px-4 py-2.5 text-sm text-[#5A6670]/76 shadow-[0_8px_24px_rgba(90,102,112,0.08)] backdrop-blur sm:flex">
       <Heart className="h-4 w-4 fill-[#F5DCE0] text-[#E8B8C2]" />
       <strong className="font-semibold text-[#E8B8C2]">{count}</strong>
-      <span>/ {total} cities</span>
+      <span>/ {total} places</span>
     </div>
   );
 }
