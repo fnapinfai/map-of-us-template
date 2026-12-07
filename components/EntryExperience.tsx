@@ -102,11 +102,11 @@ function PixelHeart() {
     <svg className="h-9 w-9 pixelated" viewBox="0 0 22 22" aria-hidden="true">
       <path
         d="M5 3h4v2h2V3h4v2h2v6h-2v2h-2v2h-2v2H9v-2H7v-2H5v-2H3V5h2z"
-        fill="#F5DCE0"
+        fill="#F5D5DC"
       />
       <path
         d="M5 3h4v2H5v6H3V5h2zm10 0v2h2v6h-2V5h-4V3zm0 8v2h-2v2h-2v2H9v-2H7v-2H5v-2h2v2h2v2h2v-2h2v-2z"
-        fill="#E8B8C2"
+        fill="#DE8FA2"
       />
       <path d="M7 5h2v2H7zm8 2h-2V5h2z" fill="#FAFBF7" />
     </svg>
@@ -149,6 +149,44 @@ function LoginPhoto({
       height={height}
       priority={priority}
     />
+  );
+}
+
+function MiniPhotoStrip({
+  stamps,
+  activeId,
+  onSelect,
+  className,
+}: Readonly<{
+  stamps: Stamp[];
+  activeId: Stamp["id"];
+  onSelect: (id: Stamp["id"]) => void;
+  className?: string;
+}>) {
+  return (
+    <div className={className}>
+      {stamps.map((stamp, index) => (
+        <button
+          className={stamp.id === activeId ? "login-mini-photo is-active" : "login-mini-photo"}
+          key={stamp.id}
+          style={{ rotate: `${index % 2 === 0 ? -4 : 4}deg` }}
+          type="button"
+          onClick={() => onSelect(stamp.id)}
+          onMouseEnter={() => onSelect(stamp.id)}
+          onFocus={() => onSelect(stamp.id)}
+          aria-label={`切换到${stamp.city}`}
+        >
+          <LoginPhoto
+            className="h-full w-full rounded-[5px] object-cover"
+            src={stamp.photo}
+            alt=""
+            width={112}
+            height={82}
+          />
+          <span>{stamp.city}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -272,7 +310,7 @@ export default function EntryExperience() {
 
   return (
     <main
-      className="login-stage relative h-[100dvh] overflow-hidden bg-[#F9F6EC] text-[#344451]"
+      className="login-stage relative h-[100dvh] overflow-hidden bg-[#F9F6EC] text-[#3F4B54]"
       onPointerMove={(event) => {
         pointerX.set(event.clientX / window.innerWidth - 0.5);
         pointerY.set(event.clientY / window.innerHeight - 0.5);
@@ -285,9 +323,9 @@ export default function EntryExperience() {
       <motion.div className="login-cloud login-cloud-b" style={{ x: reverseX }} aria-hidden="true" />
       <div className="login-grid absolute inset-0" aria-hidden="true" />
 
-      <section className="relative z-10 grid h-full min-h-0 w-full grid-cols-1 gap-3 overflow-hidden px-4 py-4 sm:px-6 lg:grid-cols-[minmax(360px,0.86fr)_minmax(520px,1.14fr)] lg:gap-5 lg:px-8">
+      <section className="relative z-10 grid h-full min-h-0 w-full grid-cols-1 gap-3 overflow-hidden px-4 py-4 max-sm:pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] max-sm:pt-[calc(env(safe-area-inset-top,0px)+0.75rem)] sm:px-6 lg:grid-cols-[minmax(360px,0.86fr)_minmax(520px,1.14fr)] lg:gap-5 lg:px-8">
         <motion.div
-          className="login-panel flex min-h-0 min-w-0 max-w-full flex-col justify-between overflow-hidden rounded-[8px] border border-[#DCCFC1]/86 bg-[#FEFCF5]/74 p-4 shadow-[0_28px_80px_rgba(91,71,50,0.12)] backdrop-blur-xl sm:p-5"
+          className="login-panel mx-auto flex min-h-0 w-full min-w-0 max-w-[400px] flex-col justify-between overflow-hidden rounded-[8px] border border-[#E1E5DF]/86 bg-[#FEFCF5]/74 p-4 shadow-[0_28px_80px_rgba(91,71,50,0.12)] backdrop-blur-xl sm:p-5 lg:mx-0 lg:max-w-none"
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.58 }}
@@ -297,37 +335,46 @@ export default function EntryExperience() {
               <div className="flex items-center gap-3">
                 <PixelHeart />
                 <div>
-                  <p className="text-lg font-semibold leading-tight text-[#273846]">Map of Us</p>
-                  <p className="mt-0.5 text-xs font-semibold text-[#8A796C]">private map</p>
+                  <p className="text-lg font-semibold leading-tight text-[#3F4B54]">Map of Us</p>
+                  <p className="mt-0.5 text-xs font-semibold text-[#74808A]">专属地图</p>
                 </div>
               </div>
-              <span className="grid h-10 w-10 place-items-center rounded-full border border-[#F5DCE0] bg-[#F5DCE0]/58 text-[#D86F82]">
-                {status === "open" ? <Heart className="h-5 w-5 fill-[#D86F82]" /> : <LockKeyhole className="h-5 w-5" />}
+              <span className="grid h-10 w-10 place-items-center rounded-full border border-[#F5D5DC] bg-[#F5D5DC]/58 text-[#D9788F]">
+                {status === "open" ? <Heart className="h-5 w-5 fill-[#D9788F]" /> : <LockKeyhole className="h-5 w-5" />}
               </span>
             </div>
 
-            <div className="mt-5">
-              <p className="text-[clamp(38px,7vw,74px)] font-semibold leading-[0.9] tracking-normal text-[#273846]">
+            <div className="mt-5 max-sm:mt-3">
+              <p className="text-[clamp(38px,7vw,74px)] font-semibold leading-[1.12] tracking-normal text-[#3F4B54]">
                 输入
-                <span className="block text-[#D86F82]">纪念日</span>
+                <span className="block text-[#D9788F]">纪念日</span>
               </p>
-              <p className="mt-4 max-w-[430px] text-sm font-medium leading-7 text-[#61717A] sm:text-base">
+              <p className="mt-4 max-w-[430px] text-sm font-medium leading-7 text-[#5A6670] max-sm:mt-2 max-sm:leading-6 sm:text-base">
                 一扇只给我们的地图门，密码藏在开始的那一天。
               </p>
             </div>
 
+            <div className="login-photo-strip mt-3 -mx-1 overflow-x-auto lg:hidden">
+              <MiniPhotoStrip
+                activeId={activeId}
+                className="flex w-max items-end gap-2 px-1 py-1"
+                onSelect={setActiveId}
+                stamps={loginStamps}
+              />
+            </div>
+
             <motion.div
-              className="mt-5 w-full min-w-0 max-w-full rounded-[8px] border border-[#E1D3C6] bg-white/54 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.74)]"
+              className="mt-5 w-full min-w-0 max-w-full rounded-[8px] border border-[#E1E5DF] bg-white/54 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.74)] max-sm:mt-3"
               animate={status === "wrong" ? { x: [-8, 8, -6, 6, 0] } : { x: 0 }}
               transition={{ duration: 0.34 }}
             >
               <div className="mb-3 flex items-center justify-between gap-3">
-                <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#8A796C]">
-                  <KeyRound className="h-4 w-4 text-[#D86F82]" />
-                  anniversary code
+                <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#74808A]">
+                  <KeyRound className="h-4 w-4 text-[#D9788F]" />
+                  纪念日暗号
                 </span>
-                <span className={status === "wrong" || status === "locked" ? "text-xs font-semibold text-[#D86F82]" : "text-xs font-semibold text-[#8A796C]/62"}>
-                  {status === "open" ? "已解锁" : status === "checking" ? "验证中" : status === "wrong" ? "再想想" : status === "locked" ? "已锁定" : "4 digits"}
+                <span className={status === "wrong" || status === "locked" ? "text-xs font-semibold text-[#BA566F]" : "text-xs font-semibold text-[#8A959E]"}>
+                  {status === "open" ? "已解锁" : status === "checking" ? "验证中" : status === "wrong" ? "再想想" : status === "locked" ? "已锁定" : "4 位数字"}
                 </span>
               </div>
 
@@ -343,7 +390,7 @@ export default function EntryExperience() {
               <div className="mt-3 grid grid-cols-[repeat(3,minmax(0,1fr))] gap-2">
                 {keys.map((key) => (
                   <button
-                    className="login-key grid h-11 place-items-center rounded-[8px] border border-[#E1D3C6] bg-[#FAFBF7]/76 text-base font-semibold text-[#344451] shadow-[0_8px_18px_rgba(91,71,50,0.05)] transition hover:-translate-y-0.5 hover:border-[#E8B8C2] hover:bg-white disabled:cursor-default disabled:opacity-54"
+                    className="login-key grid h-11 place-items-center rounded-[8px] border border-[#E1E5DF] bg-[#FAFBF7]/76 text-base font-semibold text-[#3F4B54] shadow-[0_8px_18px_rgba(91,71,50,0.05)] transition hover:-translate-y-0.5 hover:border-[#F5D5DC] hover:bg-white disabled:cursor-default disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
                     key={key}
                     type="button"
                     onClick={() => pressKey(key)}
@@ -356,23 +403,23 @@ export default function EntryExperience() {
               </div>
 
               {errorMessage && (
-                <p className="mt-2 text-xs font-semibold leading-5 text-[#D86F82]" role="alert">
+                <p className="mt-2 text-xs font-semibold leading-5 text-[#BA566F]" role="alert">
                   {errorMessage}
                 </p>
               )}
             </motion.div>
           </div>
 
-          <div className="mt-4 flex items-center justify-between gap-3">
+          <div className="mt-4 flex items-center justify-between gap-3 max-sm:mt-2">
             <Link
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[8px] border border-[#DCCFC1] bg-white/52 px-4 text-sm font-semibold text-[#344451] transition hover:-translate-y-0.5 hover:bg-white"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[8px] border border-[#E1E5DF] bg-white/52 px-4 text-sm font-semibold text-[#3F4B54] transition hover:-translate-y-0.5 hover:bg-white"
               href="/memories"
             >
-              <Camera className="h-4 w-4 text-[#D86F82]" />
+              <Camera className="h-4 w-4 text-[#D9788F]" />
               相册
             </Link>
             <button
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[8px] bg-[#273846] px-4 text-sm font-semibold text-white shadow-[0_16px_34px_rgba(39,56,70,0.18)] transition hover:-translate-y-0.5 hover:bg-[#D86F82]"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[8px] border border-transparent bg-[#D9788F] px-4 text-sm font-semibold text-white shadow-[0_16px_34px_rgba(217,120,143,0.24)] transition hover:-translate-y-0.5 hover:bg-[#C9647D] active:bg-[#BA566F] disabled:cursor-default disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C] disabled:shadow-none"
               type="button"
               onClick={() => void submitCode(code)}
               disabled={status === "checking" || status === "open"}
@@ -414,14 +461,14 @@ export default function EntryExperience() {
             <div className="absolute left-0 top-0 max-w-[390px]">
               <div>
                 <div className="inline-flex items-center gap-2 rounded-full border border-white/14 bg-white/10 px-3 py-2 text-xs font-semibold text-white/76 backdrop-blur">
-                  <Camera className="h-4 w-4 text-[#F5DCE0]" />
-                  private album
+                  <Camera className="h-4 w-4 text-[#F5D5DC]" />
+                  专属相册
                 </div>
-                <p className="mt-6 max-w-[360px] text-[clamp(48px,5.4vw,82px)] font-semibold leading-[0.88] tracking-normal text-white">
+                <p className="mt-6 max-w-[360px] text-[clamp(48px,5.4vw,82px)] font-semibold leading-[1.12] tracking-normal text-white">
                   旧照片
-                  <span className="block text-[#F5AFC0]">新地图</span>
+                  <span className="block text-[#F5D5DC]">新地图</span>
                 </p>
-                <p className="mt-5 max-w-[320px] text-sm font-medium leading-7 text-white/62">
+                <p className="mt-5 max-w-[320px] text-sm font-medium leading-7 text-white/72">
                   从过去出发，
                   <br />
                   去看我们走过的地方。
@@ -452,37 +499,22 @@ export default function EntryExperience() {
                   </div>
                   <div className="flex items-end justify-between gap-3 px-1 pb-1 pt-3">
                     <div className="min-w-0">
-                      <p className="text-2xl font-semibold leading-none text-[#273846]">{activeStamp.city}</p>
-                      <p className="mt-2 text-sm font-medium text-[#61717A]">{activeStamp.label}</p>
+                      <p className="text-2xl font-semibold leading-none text-[#3F4B54]">{activeStamp.city}</p>
+                      <p className="mt-2 text-sm font-medium text-[#5A6670]">{activeStamp.label}</p>
                     </div>
-                    <MapPinned className="h-6 w-6 text-[#D86F82]" />
+                    <MapPinned className="h-6 w-6 text-[#D9788F]" />
                   </div>
                 </motion.div>
               </AnimatePresence>
             </div>
 
             <div className="absolute bottom-[5%] left-0 right-0 flex items-end justify-center gap-2.5 px-4">
-              {loginStamps.map((stamp, index) => (
-                <button
-                  className={stamp.id === activeId ? "login-mini-photo is-active" : "login-mini-photo"}
-                  key={stamp.id}
-                  style={{ rotate: `${index % 2 === 0 ? -4 : 4}deg` }}
-                  type="button"
-                  onClick={() => setActiveId(stamp.id)}
-                  onMouseEnter={() => setActiveId(stamp.id)}
-                  onFocus={() => setActiveId(stamp.id)}
-                  aria-label={`切换到${stamp.city}`}
-                >
-                  <LoginPhoto
-                    className="h-full w-full rounded-[5px] object-cover"
-                    src={stamp.photo}
-                    alt=""
-                    width={112}
-                    height={82}
-                  />
-                  <span>{stamp.city}</span>
-                </button>
-              ))}
+              <MiniPhotoStrip
+                activeId={activeId}
+                className="flex items-end gap-2.5"
+                onSelect={setActiveId}
+                stamps={loginStamps}
+              />
             </div>
           </motion.div>
 
@@ -493,12 +525,12 @@ export default function EntryExperience() {
               animate={{ opacity: 1 }}
             >
               <motion.div
-                className="rounded-[8px] border border-[#F5DCE0] bg-white/78 px-5 py-4 text-center shadow-[0_22px_56px_rgba(91,71,50,0.14)]"
+                className="rounded-[8px] border border-[#F5D5DC] bg-white/78 px-5 py-4 text-center shadow-[0_22px_56px_rgba(91,71,50,0.14)]"
                 initial={{ scale: 0.92, y: 12 }}
                 animate={{ scale: 1, y: 0 }}
               >
-                <Heart className="mx-auto h-7 w-7 fill-[#D86F82] text-[#D86F82]" />
-                <p className="mt-2 text-sm font-semibold text-[#344451]">正在打开地图</p>
+                <Heart className="mx-auto h-7 w-7 fill-[#D9788F] text-[#D9788F]" />
+                <p className="mt-2 text-sm font-semibold text-[#3F4B54]">正在打开地图</p>
               </motion.div>
             </motion.div>
           )}

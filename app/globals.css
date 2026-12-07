@@ -290,10 +290,10 @@ button {
 .login-code-dot {
   display: block;
   height: 48px;
-  border: 1px solid rgb(225 211 198 / 0.92);
+  border: 1px solid rgb(225 229 223 / 0.92);
   border-radius: 8px;
   background:
-    radial-gradient(circle, transparent 0 6px, rgb(216 111 130 / 0.16) 7px, transparent 8px),
+    radial-gradient(circle, transparent 0 6px, rgb(217 120 143 / 0.16) 7px, transparent 8px),
     rgb(250 251 247 / 0.72);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.74);
   transition:
@@ -303,10 +303,10 @@ button {
 }
 
 .login-code-dot.is-filled {
-  border-color: rgb(232 184 194 / 0.95);
+  border-color: rgb(222 143 162 / 0.9);
   background:
-    radial-gradient(circle, #d86f82 0 7px, transparent 8px),
-    rgb(245 220 224 / 0.7);
+    radial-gradient(circle, #d9788f 0 7px, transparent 8px),
+    rgb(245 213 220 / 0.7);
   transform: translateY(-1px);
 }
 
@@ -516,11 +516,23 @@ button {
   box-shadow: 0 24px 46px rgb(0 0 0 / 0.28);
 }
 
+.login-photo-strip {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.login-photo-strip::-webkit-scrollbar {
+  display: none;
+}
+
 @media (max-width: 640px) {
   .login-panel {
-    max-height: calc(100dvh - 32px);
-    width: min(326px, calc(100vw - 96px));
-    max-width: min(326px, calc(100vw - 96px));
+    max-height: calc(
+      100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+    );
+    width: 100%;
+    max-width: 400px;
+    margin-inline: auto;
   }
 
   .login-code-dot {
@@ -528,7 +540,7 @@ button {
   }
 
   .login-key {
-    height: 43px;
+    height: 44px;
   }
 }
 
