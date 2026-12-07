@@ -3,11 +3,11 @@ import path from "path";
 import { NextResponse, type NextRequest } from "next/server";
 import {
   assertWritableStorageConfigured,
-  isSupabaseConfigured,
+  isCloudStorageConfigured,
   readJsonValue,
   uploadDataImage,
   writeJsonValue,
-} from "@/lib/server/supabase";
+} from "@/lib/server/storage";
 import { isLocalPrivacyRequest } from "@/lib/localPrivacy";
 import { getMissingAuthEnv, requireAdminSession } from "@/lib/server/auth";
 import { getPrivateDataFilePath } from "@/lib/server/dataDir";
@@ -81,7 +81,7 @@ function normalizeLoginPhotoStore(value: unknown): LoginPhotoStore {
 }
 
 async function readLoginPhotoStore(): Promise<LoginPhotoStore> {
-  if (isSupabaseConfigured) {
+  if (isCloudStorageConfigured) {
     return normalizeLoginPhotoStore(await readJsonValue(loginPhotoStoreKey, {}));
   }
 
@@ -95,7 +95,7 @@ async function readLoginPhotoStore(): Promise<LoginPhotoStore> {
 }
 
 async function writeLoginPhotoStore(store: LoginPhotoStore) {
-  if (isSupabaseConfigured) {
+  if (isCloudStorageConfigured) {
     await writeJsonValue(loginPhotoStoreKey, store);
     return;
   }
@@ -167,7 +167,7 @@ export async function PUT(request: NextRequest) {
     assertWritableStorageConfigured();
   } catch {
     return NextResponse.json(
-      { error: "Supabase is required to save login photos in production" },
+      { error: "Cloud storage (R2) is required to save login photos in production" },
       { status: 503 },
     );
   }
@@ -204,7 +204,7 @@ export async function PATCH(request: NextRequest) {
     assertWritableStorageConfigured();
   } catch {
     return NextResponse.json(
-      { error: "Supabase is required to import login photos in production" },
+      { error: "Cloud storage (R2) is required to import login photos in production" },
       { status: 503 },
     );
   }
@@ -243,7 +243,7 @@ export async function DELETE(request: NextRequest) {
     assertWritableStorageConfigured();
   } catch {
     return NextResponse.json(
-      { error: "Supabase is required to delete login photos in production" },
+      { error: "Cloud storage (R2) is required to delete login photos in production" },
       { status: 503 },
     );
   }

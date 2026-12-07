@@ -153,7 +153,7 @@ MAP_OF_US_STORAGE_MODE=local
 MAP_OF_US_DESKTOP=1
 ```
 
-因此即使 `NODE_ENV=production`，新增、编辑、删除和导入回忆也不会要求 Supabase。
+因此即使 `NODE_ENV=production`，新增、编辑、删除和导入回忆也不会要求云端存储。
 
 ## 可自定义内容
 
@@ -184,6 +184,39 @@ MAP_OF_US_DESKTOP=1
 ## 检查更新
 
 桌面版每次打开会自动向 GitHub Releases 查询是否有新版本。发现新版时会弹出提示，点「去下载」即打开最新 release 页面手动下载安装。因为应用未做 Apple 付费签名，macOS 上无法静默自动安装更新，所以采用「检测并提示下载」的方式，Windows 和 macOS 表现一致。检查逻辑在 `electron/update-checker.js`，仓库地址写死在文件顶部，fork 后请自行修改 `repoOwner` / `repoName`。
+
+## 部署到公网（Vercel + Cloudflare R2）
+
+Web 版把数据存到 Cloudflare R2（S3 兼容），不再依赖 Supabase。桌面版不受影响，仍强制本地存储。
+
+在 Cloudflare 后台：
+
+1. R2 创建 bucket，并开启公开访问（R2.dev 子域，命令行是 `wrangler r2 bucket dev-url enable <bucket>`），记下 `https://pub-….r2.dev` 这个地址。
+2. R2 → API 令牌 → 「创建 Account API 令牌」：权限选「对象读和写」，存储桶选「仅应用于特定存储桶」并勾选这个 bucket，TTL 保持「永久」。创建后复制「访问密钥 ID」和「机密访问密钥」，页面只显示这一次。
+3. Account ID 在 R2 概览页的 S3 API 地址里：`https://<Account ID>.r2.cloudflarestorage.com`。
+
+在 Vercel 项目环境变量里配置：
+
+```text
+SITE_PASSWORD=            进入密码
+ADMIN_PASSWORD=           管理员密码
+AUTH_COOKIE_SECRET=       随机字符串（openssl rand -base64 32）
+R2_ACCOUNT_ID=
+R2_ACCESS_KEY_ID=
+R2_SECRET_ACCESS_KEY=
+R2_BUCKET=map-of-us
+R2_PUBLIC_BASE_URL=       第 1 步记下的 https://pub-….r2.dev 地址
+R2_STORE_ENCRYPTION_KEY=  随机字符串（openssl rand -hex 32）
+```
+
+说明：
+
+- 密码没配时登录永远失败，不会退回默认值；`AUTH_COOKIE_SECRET` 缺失时登录接口返回 503。
+- 生产环境写操作（新增/编辑/删除/导入回忆等）必须有 R2 配置，否则接口返回 503。
+- 回忆、登录页照片、城市地标这些数据文件和照片放在同一个公开 bucket 里，写入前用 `R2_STORE_ENCRYPTION_KEY` 加密，拿到文件也读不出内容。这个值要和其它配置一起备份，丢了或换了，已存的数据就读不回来了。
+- 照片以随机文件名存进 bucket，bucket 内照片凭 URL 可直接访问——应用本身有密码门，URL 猜不到即可。
+- 想改成私有 bucket + 签名读取，`lib/server/storage.ts` 里已留 `getSignedReadUrl`，把返回的图片 URL 换成签名地址即可。
+- `docs/supabase-schema.sql` 已作废，仅作历史参考。
 
 ## 目录速览
 

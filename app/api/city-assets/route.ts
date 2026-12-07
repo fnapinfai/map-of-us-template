@@ -4,11 +4,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { cities } from "@/data/cities";
 import {
   assertWritableStorageConfigured,
-  isSupabaseConfigured,
+  isCloudStorageConfigured,
   readJsonValue,
   uploadDataImage,
   writeJsonValue,
-} from "@/lib/server/supabase";
+} from "@/lib/server/storage";
 import { isLocalPrivacyRequest, localPrivacyImagePlaceholder } from "@/lib/localPrivacy";
 import { getMissingAuthEnv, hasSiteSession, requireAdminSession } from "@/lib/server/auth";
 import { getPrivateDataFilePath } from "@/lib/server/dataDir";
@@ -40,7 +40,7 @@ function normalizeCityAssetStore(value: unknown): CityAssetStore {
 }
 
 async function readCityAssetStore(): Promise<CityAssetStore> {
-  if (isSupabaseConfigured) {
+  if (isCloudStorageConfigured) {
     return normalizeCityAssetStore(await readJsonValue(cityAssetStoreKey, {}));
   }
 
@@ -54,7 +54,7 @@ async function readCityAssetStore(): Promise<CityAssetStore> {
 }
 
 async function writeCityAssetStore(store: CityAssetStore) {
-  if (isSupabaseConfigured) {
+  if (isCloudStorageConfigured) {
     await writeJsonValue(cityAssetStoreKey, store);
     return;
   }
@@ -108,7 +108,7 @@ export async function PUT(request: NextRequest) {
   try {
     assertWritableStorageConfigured();
   } catch {
-    return NextResponse.json({ error: "Supabase is required to save city assets in production" }, { status: 503 });
+    return NextResponse.json({ error: "Cloud storage (R2) is required to save city assets in production" }, { status: 503 });
   }
 
   const payload = parseCityAssetPayload(await request.json().catch(() => null));
@@ -133,7 +133,7 @@ export async function PATCH(request: NextRequest) {
   try {
     assertWritableStorageConfigured();
   } catch {
-    return NextResponse.json({ error: "Supabase is required to import city assets in production" }, { status: 503 });
+    return NextResponse.json({ error: "Cloud storage (R2) is required to import city assets in production" }, { status: 503 });
   }
 
   const payload = await request.json().catch(() => null);
@@ -164,7 +164,7 @@ export async function DELETE(request: NextRequest) {
   try {
     assertWritableStorageConfigured();
   } catch {
-    return NextResponse.json({ error: "Supabase is required to delete city assets in production" }, { status: 503 });
+    return NextResponse.json({ error: "Cloud storage (R2) is required to delete city assets in production" }, { status: 503 });
   }
 
   const payload = parseCityPayload(await request.json().catch(() => null));

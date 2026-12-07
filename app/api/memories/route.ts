@@ -5,11 +5,11 @@ import { cities } from "@/data/cities";
 import type { Memory } from "@/data/memories";
 import {
   assertWritableStorageConfigured,
-  isSupabaseConfigured,
+  isCloudStorageConfigured,
   readJsonValue,
   uploadDataImage,
   writeJsonValue,
-} from "@/lib/server/supabase";
+} from "@/lib/server/storage";
 import { isLocalPrivacyRequest, localPrivacyImagePlaceholder } from "@/lib/localPrivacy";
 import { requireAdminSession, requireSiteSession } from "@/lib/server/auth";
 import { getBundledDataFilePath, getPrivateDataFilePath } from "@/lib/server/dataDir";
@@ -108,7 +108,7 @@ function normalizeMemoryStore(store: RawMemoryStore): MemoryStore {
 }
 
 async function readMemoryStore(): Promise<MemoryStore> {
-  if (isSupabaseConfigured) {
+  if (isCloudStorageConfigured) {
     return normalizeMemoryStore(await readJsonValue(memoryStoreKey, {}));
   }
 
@@ -133,7 +133,7 @@ async function readMemoryStore(): Promise<MemoryStore> {
 }
 
 async function writeMemoryStore(store: MemoryStore) {
-  if (isSupabaseConfigured) {
+  if (isCloudStorageConfigured) {
     await writeJsonValue(memoryStoreKey, store);
     return;
   }
@@ -319,7 +319,7 @@ export async function POST(request: NextRequest) {
   try {
     assertWritableStorageConfigured();
   } catch {
-    return NextResponse.json({ error: "Supabase is required to save memories in production" }, { status: 503 });
+    return NextResponse.json({ error: "Cloud storage (R2) is required to save memories in production" }, { status: 503 });
   }
 
   const parsedMemory = parseMemoryPayload(await request.json().catch(() => null));
@@ -347,7 +347,7 @@ export async function PUT(request: NextRequest) {
   try {
     assertWritableStorageConfigured();
   } catch {
-    return NextResponse.json({ error: "Supabase is required to import memories in production" }, { status: 503 });
+    return NextResponse.json({ error: "Cloud storage (R2) is required to import memories in production" }, { status: 503 });
   }
 
   const payload = await request.json().catch(() => null);
@@ -378,7 +378,7 @@ export async function PATCH(request: NextRequest) {
   try {
     assertWritableStorageConfigured();
   } catch {
-    return NextResponse.json({ error: "Supabase is required to update memories in production" }, { status: 503 });
+    return NextResponse.json({ error: "Cloud storage (R2) is required to update memories in production" }, { status: 503 });
   }
 
   const rawPayload = await request.json().catch(() => null);
@@ -448,7 +448,7 @@ export async function DELETE(request: NextRequest) {
   try {
     assertWritableStorageConfigured();
   } catch {
-    return NextResponse.json({ error: "Supabase is required to delete memories in production" }, { status: 503 });
+    return NextResponse.json({ error: "Cloud storage (R2) is required to delete memories in production" }, { status: 503 });
   }
 
   const payload = parseDeletePayload(await request.json().catch(() => null));
