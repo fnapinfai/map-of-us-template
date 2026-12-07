@@ -8,13 +8,22 @@ import {
   CalendarDays,
   Heart,
   Map as MapIcon,
+  Mountain,
   Settings,
 } from "lucide-react";
 
-export type MemoryNavKey = "map" | "memories" | "favorites" | "anniversaries" | "capsule" | "settings";
+export type MemoryNavKey =
+  | "map"
+  | "hikes"
+  | "memories"
+  | "favorites"
+  | "anniversaries"
+  | "capsule"
+  | "settings";
 
 const navItems = [
   { key: "map", label: "地图", icon: MapIcon, href: "/map" },
+  { key: "hikes", label: "爬山", icon: Mountain, href: "/hikes" },
   { key: "memories", label: "回忆记录", icon: BookOpen, href: "/memories" },
   { key: "favorites", label: "地点收藏", icon: Heart, href: "/favorites" },
   { key: "anniversaries", label: "纪念日", icon: CalendarDays, href: "/anniversaries" },

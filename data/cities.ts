@@ -1,4 +1,4 @@
-import { hikingSpots, type HikingSpot } from "@/data/hiking";
+import { hikingSpots, type HikingTheme } from "@/data/hiking";
 
 export type CityKind = "city" | "hike";
 
@@ -13,16 +13,33 @@ export interface City {
   sprite: string;
   visited: boolean;
   kind?: CityKind;
+  theme?: HikingTheme;
+  elevation?: number;
 }
 
 export const cityFallbackSprite = "/sprites/icons/city-dot.svg";
-export const hikingSprite = "/sprites/icons/mountain.svg";
 
-const hikingSpriteByTheme: Record<NonNullable<HikingSpot["theme"]>, string> = {
-  snow: "/sprites/icons/mountain-snow.svg",
-  desert: "/sprites/icons/mountain-desert.svg",
-  volcano: "/sprites/icons/mountain-volcano.svg",
-  temple: "/sprites/icons/mountain-temple.svg",
+const hikingSpriteByTheme: Record<HikingTheme, string> = {
+  snow: "mountain-snow",
+  desert: "mountain-desert",
+  volcano: "mountain-volcano",
+  temple: "mountain-temple",
+  forest: "mountain-forest",
+  karst: "mountain-karst",
+  canyon: "mountain-canyon",
+  lake: "mountain-lake",
+  grassland: "mountain-grassland",
+  glacier: "mountain-glacier",
+};
+
+const hikingVariantOf = (id: string) => {
+  let hash = 2166136261;
+  for (let index = 0; index < id.length; index += 1) {
+    hash ^= id.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+
+  return ((hash >>> 8) & 1) === 1 ? "-b" : "";
 };
 
 const initialVisitedCityIds = new Set<string>();
@@ -502,9 +519,9 @@ export const cities: City[] = [
     sprite: citySpriteIds.has(city.id) ? `/sprites/cities/${city.id}.png` : cityFallbackSprite,
     visited: initialVisitedCityIds.has(city.id),
   })),
-  ...hikingSpots.map(({ theme, ...spot }) => ({
+  ...hikingSpots.map((spot) => ({
     ...spot,
-    sprite: theme ? hikingSpriteByTheme[theme] : hikingSprite,
+    sprite: `/sprites/icons/${spot.theme ? hikingSpriteByTheme[spot.theme] : "mountain"}${hikingVariantOf(spot.id)}.svg`,
     visited: false,
     kind: "hike" as const,
   })),

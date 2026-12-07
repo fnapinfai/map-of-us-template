@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode, type SVGProps } from "react";
 import Link from "next/link";
-import { CalendarDays, Heart, Images, RefreshCw } from "lucide-react";
+import { CalendarDays, Heart, Images, Mountain, RefreshCw } from "lucide-react";
 import { LocalPrivacyImage } from "@/components/LocalPrivacyImage";
 import { cities } from "@/data/cities";
 import {
@@ -416,13 +416,11 @@ function AlbumProgressCard() {
   const progress = useProgress();
   const provincePercent = Math.round((progress.provinceCount / TOTAL_PROVINCES) * 100);
   const cityPercent = Math.round((progress.cityCount / cities.length) * 100);
+  const hikePercent = Math.round((progress.hikeCount / progress.hikeTotal) * 100);
 
   return (
-    <Link
-      className="group mt-3 block rounded-[8px] border border-[#D8DDD8]/70 bg-[#FAFBF7]/62 px-4 py-3 text-[#5A6670] shadow-[0_10px_24px_rgba(90,102,112,0.05)] transition hover:-translate-y-0.5 hover:border-[#F5DCE0] hover:bg-white/72"
-      href="/memories"
-    >
-      <div className="flex items-center justify-between gap-3">
+    <div className="mt-3 rounded-[8px] border border-[#D8DDD8]/70 bg-[#FAFBF7]/62 px-4 py-3 text-[#5A6670] shadow-[0_10px_24px_rgba(90,102,112,0.05)] transition hover:border-[#F5DCE0] hover:bg-white/72">
+      <Link className="group flex items-center justify-between gap-3" href="/memories">
         <span className="flex min-w-0 items-center gap-3">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[8px] border border-[#F5DCE0]/80 bg-[#F5DCE0]/42 text-[#E8B8C2] transition group-hover:bg-[#F5DCE0]/68">
             <Images className="h-4 w-4" />
@@ -435,7 +433,7 @@ function AlbumProgressCard() {
         <span className="text-lg leading-none text-[#5A6670]/34 transition group-hover:translate-x-0.5 group-hover:text-[#E8B8C2]">
           →
         </span>
-      </div>
+      </Link>
 
       <div className="mt-4 border-t border-[#D8DDD8]/54 pt-4">
         <div className="mb-3 flex items-center justify-between gap-4">
@@ -478,9 +476,43 @@ function AlbumProgressCard() {
               />
             </div>
           </div>
+
+          <div>
+            <div className="flex items-end justify-between gap-3">
+              <div className="flex items-center gap-1.5 text-sm text-[#5A6670]/68">
+                <Mountain className="h-3.5 w-3.5 text-[#8CB08A]" />
+                已留下回忆爬山
+              </div>
+              <div className="text-sm font-semibold text-[#5A6670]">
+                <span className="text-xl text-[#8CB08A]">{progress.hikeCount}</span>
+                <span className="ml-1 text-[#5A6670]/46">/ {progress.hikeTotal}</span>
+              </div>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#D8DDD8]/48">
+              <div
+                className="h-full rounded-full bg-[#9BC49B] shadow-[0_0_12px_rgba(155,196,155,0.45)]"
+                style={{ width: `${hikePercent}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#D8DDD8]/54 pt-3">
+          <Link
+            className="text-xs font-semibold text-[#5A6670]/54 transition hover:text-[#A8C8DC]"
+            href="/memories"
+          >
+            全部回忆 →
+          </Link>
+          <Link
+            className="text-xs font-semibold text-[#6E9168] transition hover:text-[#5A6670]"
+            href="/hikes"
+          >
+            爬山清单 →
+          </Link>
         </div>
       </div>
-    </Link>
+    </div>
   );
 }
 
@@ -560,10 +592,13 @@ function useProgress() {
   return useMemo(() => {
     const litCityIds = getLitCityIds(localMemories);
     const litProvinceIds = getLitProvinceIds(litCityIds);
+    const hikeCityIds = cities.filter((city) => city.kind === "hike");
 
     return {
       cityCount: litCityIds.size,
       provinceCount: litProvinceIds.size,
+      hikeCount: hikeCityIds.filter((city) => litCityIds.has(city.id)).length,
+      hikeTotal: hikeCityIds.length,
     };
   }, [localMemories]);
 }

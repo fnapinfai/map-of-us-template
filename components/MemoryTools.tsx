@@ -267,7 +267,20 @@ function MemoryToolPage({ config }: Readonly<{ config: ToolConfig }>) {
     return () => window.clearTimeout(timer);
   }, [config.storageKey]);
 
-  const cityOptions = useMemo(() => cities.slice().sort((a, b) => a.name.localeCompare(b.name, "zh-Hans-CN")), []);
+  const cityOptions = useMemo(
+    () =>
+      cities
+        .filter((city) => city.kind !== "hike")
+        .sort((a, b) => a.name.localeCompare(b.name, "zh-Hans-CN")),
+    [],
+  );
+  const hikeOptions = useMemo(
+    () =>
+      cities
+        .filter((city) => city.kind === "hike")
+        .sort((a, b) => a.name.localeCompare(b.name, "zh-Hans-CN")),
+    [],
+  );
   const canSave = title.trim().length > 0;
 
   const resetForm = () => {
@@ -349,11 +362,20 @@ function MemoryToolPage({ config }: Readonly<{ config: ToolConfig }>) {
               onChange={(event) => setCityId(event.target.value)}
               disabled={!isAdmin}
             >
-              {cityOptions.map((city) => (
-                <option key={city.id} value={city.id}>
-                  {city.name}
-                </option>
-              ))}
+              <optgroup label="城市">
+                {cityOptions.map((city) => (
+                  <option key={city.id} value={city.id}>
+                    {city.name}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="爬山">
+                {hikeOptions.map((city) => (
+                  <option key={city.id} value={city.id}>
+                    {city.name}
+                  </option>
+                ))}
+              </optgroup>
             </select>
           )}
           {config.kind !== "favorite" && (
@@ -475,6 +497,20 @@ export function SettingsPage() {
   const [newEntryPassword, setNewEntryPassword] = useState("");
   const [newAdminPassword, setNewAdminPassword] = useState("");
   const importInputRef = useRef<HTMLInputElement>(null);
+  const cityOptions = useMemo(
+    () =>
+      cities
+        .filter((city) => city.kind !== "hike")
+        .sort((a, b) => a.name.localeCompare(b.name, "zh-Hans-CN")),
+    [],
+  );
+  const hikeOptions = useMemo(
+    () =>
+      cities
+        .filter((city) => city.kind === "hike")
+        .sort((a, b) => a.name.localeCompare(b.name, "zh-Hans-CN")),
+    [],
+  );
 
   const loadMemoryCount = async () => {
     const response = await fetch("/api/memories", { cache: "no-store" }).catch(() => null);
@@ -984,11 +1020,20 @@ export function SettingsPage() {
                   onChange={(event) => updateWeatherCity(index, event.target.value)}
                   disabled={!isAdmin}
                 >
-                  {cities.map((city) => (
-                    <option key={city.id} value={city.id}>
-                      {city.name}
-                    </option>
-                  ))}
+                  <optgroup label="城市">
+                    {cityOptions.map((city) => (
+                      <option key={city.id} value={city.id}>
+                        {city.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="爬山">
+                    {hikeOptions.map((city) => (
+                      <option key={city.id} value={city.id}>
+                        {city.name}
+                      </option>
+                    ))}
+                  </optgroup>
                 </select>
               ))}
             </div>

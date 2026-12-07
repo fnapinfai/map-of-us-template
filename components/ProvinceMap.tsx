@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { chinaFeatures, makePath, makeProjectionForProvince, provinceIdOf } from "@/lib/geo";
 import { cityFallbackSprite, getCitiesByProvince, type City } from "@/data/cities";
+import { hikingThemeLabels } from "@/data/hiking";
 import { getLatestMemory, sortMemoriesByTime, type Memory } from "@/data/memories";
 import { getLitCityIds, memoryStoreUpdatedEvent, type LocalMemoryStore } from "@/data/progress";
 import { adminModeUpdatedEvent, readAdminMode } from "@/data/adminMode";
@@ -85,6 +86,13 @@ const memoryCardWidth = 292;
 const memoryCardGap = 26;
 const memoryCardMaxHeight = 620;
 const cityListPanelWidth = 250;
+
+const hikingDifficulty = (elevation: number) => {
+  if (elevation >= 3500) return "高海拔";
+  if (elevation >= 2000) return "进阶";
+  if (elevation >= 1000) return "中等";
+  return "休闲";
+};
 
 const isObjectUrl = (url?: string | null): url is string =>
   typeof url === "string" && url.startsWith("blob:");
@@ -400,6 +408,8 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
   const dragMovedRef = useRef(false);
   const suppressClickRef = useRef(false);
   const [selectedCityId, setSelectedCityId] = useState<string | null>(null);
+  const [placeFilter, setPlaceFilter] = useState<"all" | "city" | "hike">("all");
+  const [placeQuery, setPlaceQuery] = useState("");
   const [nudgedCityId, setNudgedCityId] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [frameScale, setFrameScale] = useState(1);
@@ -420,6 +430,29 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
       }),
     [litCityIds, provinceCities],
   );
+  const filteredCityList = useMemo(() => {
+    const query = placeQuery.trim().toLowerCase();
+
+    return cityList.filter((city) => {
+      if (placeFilter === "city" && city.kind === "hike") return false;
+      if (placeFilter === "hike" && city.kind !== "hike") return false;
+      if (!query) return true;
+
+      return [city.name, city.nameEn, city.landmark].some((value) =>
+        value.toLowerCase().includes(query),
+      );
+    });
+  }, [cityList, placeFilter, placeQuery]);
+  const listGroups = useMemo(() => {
+    if (placeFilter !== "all") {
+      return [{ key: placeFilter, label: null, cities: filteredCityList }];
+    }
+
+    return [
+      { key: "city", label: "城市", cities: filteredCityList.filter((city) => city.kind !== "hike") },
+      { key: "hike", label: "爬山", cities: filteredCityList.filter((city) => city.kind === "hike") },
+    ].filter((group) => group.cities.length > 0);
+  }, [filteredCityList, placeFilter]);
 
   const setCamera = (nextCamera: MapCamera | ((current: MapCamera) => MapCamera)) => {
     setCameraState((current) => {
@@ -1035,45 +1068,88 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
       >
         <div className="mb-2 flex items-baseline justify-between gap-2">
           <h2 className="text-sm font-semibold text-[#5A6670]">地点</h2>
-          <span className="text-xs font-medium text-[#5A6670]/54">{provinceCities.length}</span>
+          <span className="text-xs font-medium text-[#5A6670]/54">
+            {filteredCityList.length}/{provinceCities.length}
+          </span>
         </div>
-        <div className="max-h-[430px] space-y-1 overflow-y-auto pr-1">
-          {cityList.map((city) => {
-            const lit = litCityIds.has(city.id);
-            const selected = city.id === selectedCityId;
+        <div className="mb-2 flex gap-0.5 rounded-[6px] bg-[#D6E8F0]/26 p-0.5">
+          {([
+            ["all", "全部"],
+            ["city", "城市"],
+            ["hike", "爬山"],
+          ] as const).map(([key, label]) => (
+            <button
+              key={key}
+              className={`flex-1 rounded-[5px] px-1 py-1 text-[11px] font-semibold transition ${
+                placeFilter === key
+                  ? "bg-[#FAFBF7] text-[#5A6670] shadow-[0_2px_6px_rgba(90,102,112,0.10)]"
+                  : "text-[#5A6670]/52 hover:text-[#5A6670]"
+              }`}
+              type="button"
+              onClick={() => setPlaceFilter(key)}
+              aria-pressed={placeFilter === key}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <input
+          className="mb-2 w-full rounded-[6px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/80 px-2.5 py-1.5 text-xs text-[#5A6670] placeholder:text-[#5A6670]/38 outline-none transition focus:border-[#A8C8DC] focus:bg-white"
+          value={placeQuery}
+          onChange={(event) => setPlaceQuery(event.target.value)}
+          placeholder="搜索地点"
+          aria-label={`搜索${province.name}地点`}
+        />
+        <div className="max-h-[352px] space-y-1 overflow-y-auto pr-1">
+          {listGroups.map((group) => (
+            <div key={group.key} className="space-y-1">
+              {group.label && (
+                <p className="px-2 pb-0.5 pt-1 text-[10px] font-semibold tracking-wide text-[#5A6670]/38">
+                  {group.label}
+                  <span className="ml-1 font-medium text-[#5A6670]/30">{group.cities.length}</span>
+                </p>
+              )}
+              {group.cities.map((city) => {
+                const lit = litCityIds.has(city.id);
+                const selected = city.id === selectedCityId;
 
-            return (
-              <button
-                key={city.id}
-                className={`flex w-full items-center justify-between gap-3 rounded-[7px] px-3 py-2 text-left text-sm transition ${
-                  selected
-                    ? "bg-[#F5DCE0] text-[#E8B8C2] shadow-[0_8px_18px_rgba(232,184,194,0.16)]"
-                    : "text-[#5A6670]/78 hover:bg-[#D6E8F0]/34"
-                }`}
-                type="button"
-                onClick={() => handleSelectCity(city.id, lit)}
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  {city.kind === "hike" ? (
-                    <Mountain
-                      className={`h-3.5 w-3.5 shrink-0 ${lit ? "text-[#E8B8C2]" : "text-[#5A6670]/38"}`}
-                      strokeWidth={2.2}
-                    />
-                  ) : (
-                    <span
-                      className={`h-2.5 w-2.5 shrink-0 rounded-full border-2 border-[#FAFBF7] ${
-                        lit ? "bg-[#E8B8C2] shadow-[0_0_10px_rgba(232,184,194,0.55)]" : "bg-[#D8DDD8]"
-                      }`}
-                    />
-                  )}
-                  <span className="truncate font-semibold">{city.name}</span>
-                </span>
-                <span className={`shrink-0 text-[11px] ${lit ? "text-[#E8B8C2]/80" : "text-[#5A6670]/40"}`}>
-                  {lit ? "已去过" : "未去过"}
-                </span>
-              </button>
-            );
-          })}
+                return (
+                  <button
+                    key={city.id}
+                    className={`flex w-full items-center justify-between gap-3 rounded-[7px] px-3 py-2 text-left text-sm transition ${
+                      selected
+                        ? "bg-[#F5DCE0] text-[#E8B8C2] shadow-[0_8px_18px_rgba(232,184,194,0.16)]"
+                        : "text-[#5A6670]/78 hover:bg-[#D6E8F0]/34"
+                    }`}
+                    type="button"
+                    onClick={() => handleSelectCity(city.id, lit)}
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      {city.kind === "hike" ? (
+                        <Mountain
+                          className={`h-3.5 w-3.5 shrink-0 ${lit ? "text-[#E8B8C2]" : "text-[#5A6670]/38"}`}
+                          strokeWidth={2.2}
+                        />
+                      ) : (
+                        <span
+                          className={`h-2.5 w-2.5 shrink-0 rounded-full border-2 border-[#FAFBF7] ${
+                            lit ? "bg-[#E8B8C2] shadow-[0_0_10px_rgba(232,184,194,0.55)]" : "bg-[#D8DDD8]"
+                          }`}
+                        />
+                      )}
+                      <span className="truncate font-semibold">{city.name}</span>
+                    </span>
+                    <span className={`shrink-0 text-[11px] ${lit ? "text-[#E8B8C2]/80" : "text-[#5A6670]/40"}`}>
+                      {lit ? "已去过" : "未去过"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+          {filteredCityList.length === 0 && (
+            <p className="px-2 py-6 text-center text-xs text-[#5A6670]/46">没有匹配的地点</p>
+          )}
         </div>
       </aside>
 
@@ -1539,14 +1615,22 @@ function MemoryCard({
               <span className="text-sm font-normal text-[#5A6670]/62">{city.nameEn}</span>
             )}
           </h2>
-          <p className="mt-3 flex items-center gap-2 text-sm text-[#5A6670]/76">
+          {city.kind === "hike" && (
+            <p className="mt-1.5 text-xs text-[#5A6670]/52">{city.landmark}</p>
+          )}
+          <p className="mt-2.5 flex flex-wrap items-center gap-2 text-sm text-[#5A6670]/76">
             {memory?.date ?? "添加回忆后点亮"}
             {city.kind === "hike" && (
               <span className="rounded-full bg-[#D6E8F0]/70 px-2 py-0.5 text-[11px] font-semibold text-[#5A6670]/70">
-                爬山
+                爬山 · {hikingThemeLabels[city.theme ?? "alpine"]}
               </span>
             )}
           </p>
+          {city.kind === "hike" && city.elevation ? (
+            <p className="mt-1.5 text-xs font-medium text-[#5A6670]/46">
+              海拔 {city.elevation.toLocaleString("zh-CN")} m · {hikingDifficulty(city.elevation)}
+            </p>
+          ) : null}
           {!isAdmin && (
             <p className="mt-2 text-xs font-semibold text-[#5A6670]/42">管理员锁定，无法修改回忆</p>
           )}
