@@ -1,4 +1,4 @@
-import { hikingSpots } from "@/data/hiking";
+import { hikingSpots, type HikingSpot } from "@/data/hiking";
 
 export type CityKind = "city" | "hike";
 
@@ -17,6 +17,13 @@ export interface City {
 
 export const cityFallbackSprite = "/sprites/icons/city-dot.svg";
 export const hikingSprite = "/sprites/icons/mountain.svg";
+
+const hikingSpriteByTheme: Record<NonNullable<HikingSpot["theme"]>, string> = {
+  snow: "/sprites/icons/mountain-snow.svg",
+  desert: "/sprites/icons/mountain-desert.svg",
+  volcano: "/sprites/icons/mountain-volcano.svg",
+  temple: "/sprites/icons/mountain-temple.svg",
+};
 
 const initialVisitedCityIds = new Set<string>();
 
@@ -495,9 +502,9 @@ export const cities: City[] = [
     sprite: citySpriteIds.has(city.id) ? `/sprites/cities/${city.id}.png` : cityFallbackSprite,
     visited: initialVisitedCityIds.has(city.id),
   })),
-  ...hikingSpots.map((spot) => ({
+  ...hikingSpots.map(({ theme, ...spot }) => ({
     ...spot,
-    sprite: hikingSprite,
+    sprite: theme ? hikingSpriteByTheme[theme] : hikingSprite,
     visited: false,
     kind: "hike" as const,
   })),
