@@ -709,10 +709,11 @@ export function ProvinceProgressBadge({
   }, [localMemories, provinceId]);
 
   return (
-    <div className="hidden items-center gap-2 rounded-[8px] border border-[#D8DDD8]/90 bg-[#FAFBF7]/70 px-4 py-2.5 text-sm text-[#5A6670]/76 shadow-[0_8px_24px_rgba(90,102,112,0.08)] backdrop-blur sm:flex">
-      <Heart className="h-4 w-4 fill-[#F5DCE0] text-[#E8B8C2]" />
-      <strong className="font-semibold text-[#E8B8C2]">{count}</strong>
-      <span>/ {total} places</span>
+    <div className="flex items-center gap-1.5 rounded-full border border-[#D8DDD8]/90 bg-[#FAFBF7]/70 px-3 py-1.5 text-xs text-[#74808A] shadow-[0_8px_24px_rgba(90,102,112,0.08)] backdrop-blur sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm">
+      <Heart className="h-3.5 w-3.5 fill-[#F5D5DC] text-[#DE8FA2] sm:h-4 sm:w-4" strokeWidth={1.75} />
+      <span>已点亮</span>
+      <strong className="font-semibold text-[#B76A7B]">{count}</strong>
+      <span>/ {total} 个地点</span>
     </div>
   );
 }

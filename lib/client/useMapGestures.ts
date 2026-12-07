@@ -106,6 +106,8 @@ export function useMapGestures({
     [apply, defaultScale],
   );
 
+  const setTransform = useCallback((next: MapTransform) => apply(next), [apply]);
+
   const zoomIn = useCallback(() => zoomAt(transformRef.current.scale + 0.3), [zoomAt]);
   const zoomOut = useCallback(() => zoomAt(transformRef.current.scale - 0.3), [zoomAt]);
   const consumeMoved = useCallback(() => {
@@ -288,6 +290,7 @@ export function useMapGestures({
     zoomOut,
     zoomAt,
     reset,
+    setTransform,
     consumeMoved,
     suppressTapRef,
     movedRef,

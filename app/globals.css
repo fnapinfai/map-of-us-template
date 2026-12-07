@@ -108,32 +108,45 @@ button {
 }
 
 .province-memory-card {
-  bottom: calc(var(--mobile-tab-height) + 0.75rem + var(--safe-bottom));
-  left: 0.75rem;
   position: fixed;
-  right: 0.75rem;
-  width: auto;
-  max-height: min(72dvh, 620px);
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 50;
+  max-height: min(72dvh, 640px);
+  overflow-y: auto;
+  border: 1px solid rgb(90 102 112 / 0.1);
+  border-bottom: 0;
+  border-radius: 1.5rem 1.5rem 0 0;
+  background: #fafbf7;
+  padding: 0.75rem 1.25rem calc(var(--safe-bottom) + 1.25rem);
+  box-shadow: 0 -18px 48px rgb(90 102 112 / 0.18);
   -webkit-overflow-scrolling: touch;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 1024px) {
   .province-memory-card {
+    position: absolute;
+    inset-inline: auto;
     bottom: auto;
     left: var(--memory-card-left, 24px);
-    position: absolute;
     right: auto;
     top: var(--memory-card-top, 50%);
-    width: 292px;
-    max-height: min(620px, calc(100vh - 110px));
+    width: 340px;
+    max-height: min(660px, calc(100dvh - 120px));
+    border-bottom: 1px solid rgb(90 102 112 / 0.1);
+    border-radius: 1rem;
+    background: rgb(255 255 255 / 0.94);
+    padding: 1.5rem;
+    box-shadow: 0 18px 42px rgb(90 102 112 / 0.18);
+    backdrop-filter: blur(8px);
   }
 
   .province-memory-card.is-expanded {
     left: auto;
     right: var(--memory-card-right, 0);
     top: var(--memory-card-top, 12px);
-    width: 390px;
-    max-height: min(720px, calc(100vh - 92px));
+    width: 400px;
+    max-height: min(720px, calc(100dvh - 96px));
   }
 }
 

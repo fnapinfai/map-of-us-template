@@ -5,11 +5,12 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  ChevronUp,
   ImagePlus,
+  MapPin,
   Maximize2,
   Minimize2,
   Minus,
-  Mountain,
   Pencil,
   Plus,
   RotateCcw,
@@ -17,19 +18,28 @@ import {
   X,
 } from "lucide-react";
 import { cityFallbackSprite, getCitiesByProvince, type City } from "@/data/cities";
-import type { CityPoint, ProvinceMapPath } from "@/lib/mapTypes";
+import type { CityPoint, ProvinceMapBounds, ProvinceMapPath } from "@/lib/mapTypes";
 import { hikingThemeLabels } from "@/data/hiking";
 import { getLatestMemory, sortMemoriesByTime, type Memory } from "@/data/memories";
 import { getLitCityIds, type LocalMemoryStore } from "@/data/progress";
 import { setMemories, useMemories } from "@/lib/client/memoriesStore";
+import { useMapGestures } from "@/lib/client/useMapGestures";
 import { adminModeUpdatedEvent, readAdminMode } from "@/data/adminMode";
 import type { Province } from "@/data/provinces";
 import { LocalPrivacyImage, LocalPrivacyImg } from "@/components/LocalPrivacyImage";
+import ProvincePlaceSheet, {
+  PlaceFilters,
+  PlaceRow,
+  type PlaceFilter,
+  type PlaceGroup,
+  type VisitFilter,
+} from "@/components/ProvincePlaceSheet";
 
 interface ProvinceMapProps {
   province: Province;
   mapPaths: ProvinceMapPath[];
   cityPoints: Record<string, CityPoint>;
+  provinceBounds: ProvinceMapBounds;
   width?: number;
   height?: number;
 }
@@ -51,38 +61,8 @@ type CardAnchor = {
   y: number;
   side: "left" | "right";
 };
-type MapCamera = {
-  scale: number;
-  x: number;
-  y: number;
-};
-type DragState = {
-  pointerId: number;
-  startClientX: number;
-  startClientY: number;
-  startCamera: MapCamera;
-};
-type TouchPoint = {
-  clientX: number;
-  clientY: number;
-};
-type PinchState = {
-  startDistance: number;
-  startMidpoint: TouchPoint;
-  startCamera: MapCamera;
-};
 type MemoryPanelTab = "memory" | "gallery" | "history";
 type CityAssetStore = Record<string, string>;
-
-const colors = {
-  cream: "#FAFBF7",
-  dim: "#D8DDD8",
-  ink: "#5A6670",
-  sakura: "#F5DCE0",
-  bloom: "#E8B8C2",
-  mist: "#D6E8F0",
-  sky: "#A8C8DC",
-};
 
 const spring = { type: "spring" as const, stiffness: 100, damping: 20 };
 const memoryTextMaxLength = 80;
@@ -91,11 +71,6 @@ const memoryPhotoMaxDimension = 900;
 const memoryPhotoQuality = 0.52;
 const landmarkPhotoMaxDimension = 1280;
 const landmarkPhotoQuality = 0.76;
-const memoryCardWidth = 292;
-const memoryCardGap = 26;
-const memoryCardMaxHeight = 620;
-const cityListPanelWidth = 250;
-
 const hikingDifficulty = (elevation: number) => {
   if (elevation >= 3500) return "高海拔";
   if (elevation >= 2000) return "进阶";
@@ -155,169 +130,6 @@ const normalizeMemoryDate = (value: string) => {
 
   return `${rawYear}.${String(month).padStart(2, "0")}.${String(day).padStart(2, "0")}`;
 };
-
-const markerLayoutByCity: Record<
-  string,
-  {
-    width: number;
-    height: number;
-    iconSize: number;
-    iconX: number;
-    iconY: number;
-    labelX: number;
-    labelY: number;
-  }
-> = {
-  zhengzhou: {
-    width: 214,
-    height: 156,
-    iconSize: 112,
-    iconX: -56,
-    iconY: -116,
-    labelX: -34,
-    labelY: -22,
-  },
-  jinan: {
-    width: 208,
-    height: 142,
-    iconSize: 102,
-    iconX: -52,
-    iconY: -106,
-    labelX: -28,
-    labelY: -18,
-  },
-  qingdao: {
-    width: 208,
-    height: 142,
-    iconSize: 102,
-    iconX: -52,
-    iconY: -106,
-    labelX: -28,
-    labelY: -18,
-  },
-  shanghai: {
-    width: 214,
-    height: 156,
-    iconSize: 114,
-    iconX: -57,
-    iconY: -116,
-    labelX: -34,
-    labelY: -22,
-  },
-  hangzhou: {
-    width: 208,
-    height: 144,
-    iconSize: 104,
-    iconX: -52,
-    iconY: -108,
-    labelX: -30,
-    labelY: -18,
-  },
-  guangzhou: {
-    width: 214,
-    height: 150,
-    iconSize: 106,
-    iconX: -42,
-    iconY: -104,
-    labelX: -16,
-    labelY: -34,
-  },
-  zhuhai: {
-    width: 214,
-    height: 142,
-    iconSize: 110,
-    iconX: -48,
-    iconY: -76,
-    labelX: -6,
-    labelY: 4,
-  },
-  hongkong: {
-    width: 236,
-    height: 142,
-    iconSize: 124,
-    iconX: -62,
-    iconY: -94,
-    labelX: -28,
-    labelY: -10,
-  },
-  macau: {
-    width: 214,
-    height: 146,
-    iconSize: 102,
-    iconX: -51,
-    iconY: -98,
-    labelX: -26,
-    labelY: -10,
-  },
-};
-
-const defaultMarkerLayout = {
-  width: 192,
-  height: 140,
-  iconSize: 96,
-  iconX: -48,
-  iconY: -104,
-  labelX: -50,
-  labelY: -18,
-};
-
-const compactMarkerLayout = {
-  width: 86,
-  height: 54,
-  iconSize: 18,
-  iconX: -9,
-  iconY: -9,
-  labelX: 8,
-  labelY: -15,
-};
-
-const previewMarkerLayout = {
-  width: 92,
-  height: 86,
-  iconSize: 46,
-  iconX: -23,
-  iconY: -43,
-  labelX: -30,
-  labelY: 12,
-};
-
-const hikeMarkerLayout = {
-  width: 68,
-  height: 58,
-  iconSize: 30,
-  iconX: -15,
-  iconY: -27,
-  labelX: -22,
-  labelY: 6,
-};
-
-const hikeSelectedMarkerLayout = {
-  width: 132,
-  height: 110,
-  iconSize: 64,
-  iconX: -32,
-  iconY: -66,
-  labelX: -34,
-  labelY: -2,
-};
-
-const getMarkerLayout = (city: City, selected: boolean) => {
-  if (city.kind === "hike") return selected ? hikeSelectedMarkerLayout : hikeMarkerLayout;
-  if (city.sprite === cityFallbackSprite) return compactMarkerLayout;
-  if (!selected) return previewMarkerLayout;
-
-  return markerLayoutByCity[city.id] ?? defaultMarkerLayout;
-};
-
-const clampZoom = (value: number) => Math.min(Math.max(value, 1), 2.4);
-
-const getGestureDistance = (first: TouchPoint, second: TouchPoint) =>
-  Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY);
-
-const getGestureMidpoint = (first: TouchPoint, second: TouchPoint): TouchPoint => ({
-  clientX: (first.clientX + second.clientX) / 2,
-  clientY: (first.clientY + second.clientY) / 2,
-});
 
 const readBlobAsDataUrl = (blob: Blob) =>
   new Promise<string>((resolve, reject) => {
@@ -407,30 +219,30 @@ export default function ProvinceMap({
   province,
   mapPaths,
   cityPoints,
+  provinceBounds,
   width = 1120,
   height = 760,
 }: ProvinceMapProps) {
   const isAdmin = useAdminMode();
-  const frameRef = useRef<HTMLDivElement>(null);
   const nudgeTimeoutRef = useRef<BrowserTimeout | null>(null);
   const localMemoriesRef = useRef<LocalMemoryStore>({});
-  const cameraRef = useRef<MapCamera>({ scale: 1, x: 0, y: 0 });
-  const dragStateRef = useRef<DragState | null>(null);
-  const activePointersRef = useRef<Map<number, TouchPoint>>(new Map());
-  const pinchStateRef = useRef<PinchState | null>(null);
-  const dragMovedRef = useRef(false);
-  const suppressClickRef = useRef(false);
+  const fitAppliedRef = useRef(false);
   const [selectedCityId, setSelectedCityId] = useState<string | null>(null);
-  const [placeFilter, setPlaceFilter] = useState<"all" | "city" | "hike">("all");
+  const [placeFilter, setPlaceFilter] = useState<PlaceFilter>("all");
+  const [visitFilter, setVisitFilter] = useState<VisitFilter>("all");
   const [placeQuery, setPlaceQuery] = useState("");
   const [nudgedCityId, setNudgedCityId] = useState<string | null>(null);
-  const [dragging, setDragging] = useState(false);
-  const [frameScale, setFrameScale] = useState(1);
+  const [hoveredCityId, setHoveredCityId] = useState<string | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
   const { memories: localMemories } = useMemories();
   const [cityAssets, setCityAssets] = useState<CityAssetStore>({});
-  const [camera, setCameraState] = useState<MapCamera>({ scale: 1, x: 0, y: 0 });
   const provinceCities = useMemo(() => getCitiesByProvince(province.id), [province.id]);
   const litCityIds = useMemo(() => getLitCityIds(localMemories), [localMemories]);
+  const provinceLit = useMemo(
+    () => provinceCities.some((city) => litCityIds.has(city.id)),
+    [litCityIds, provinceCities],
+  );
   const selectedCity = provinceCities.find((city) => city.id === selectedCityId) ?? null;
   const cityList = useMemo(
     () =>
@@ -449,36 +261,60 @@ export default function ProvinceMap({
     return cityList.filter((city) => {
       if (placeFilter === "city" && city.kind === "hike") return false;
       if (placeFilter === "hike" && city.kind !== "hike") return false;
+      if (visitFilter === "lit" && !litCityIds.has(city.id)) return false;
+      if (visitFilter === "unlit" && litCityIds.has(city.id)) return false;
       if (!query) return true;
 
       return [city.name, city.nameEn, city.landmark].some((value) =>
         value.toLowerCase().includes(query),
       );
     });
-  }, [cityList, placeFilter, placeQuery]);
-  const listGroups = useMemo(() => {
+  }, [cityList, litCityIds, placeFilter, placeQuery, visitFilter]);
+  const listGroups = useMemo<PlaceGroup[]>(() => {
     if (placeFilter !== "all") {
       return [{ key: placeFilter, label: null, cities: filteredCityList }];
     }
 
     return [
       { key: "city", label: "城市", cities: filteredCityList.filter((city) => city.kind !== "hike") },
-      { key: "hike", label: "爬山", cities: filteredCityList.filter((city) => city.kind === "hike") },
+      { key: "hike", label: "山峰", cities: filteredCityList.filter((city) => city.kind === "hike") },
     ].filter((group) => group.cities.length > 0);
   }, [filteredCityList, placeFilter]);
 
-  const setCamera = (nextCamera: MapCamera | ((current: MapCamera) => MapCamera)) => {
-    setCameraState((current) => {
-      const resolved = typeof nextCamera === "function" ? nextCamera(current) : nextCamera;
-      const clamped = {
-        ...resolved,
-        scale: clampZoom(resolved.scale),
-      };
-      cameraRef.current = clamped;
+  const fitReady = stageSize.width >= 80 && stageSize.height >= 80;
+  const fitScale = useMemo(() => {
+    if (!fitReady) return 1;
 
-      return clamped;
-    });
-  };
+    const fit = Math.min(stageSize.width / width, stageSize.height / height);
+    const provinceWidth = Math.max(1, provinceBounds.width * fit);
+    const provinceHeight = Math.max(1, provinceBounds.height * fit);
+    const compact = stageSize.width < 640;
+    const targetWidth = stageSize.width * (compact ? 0.8 : 0.68);
+    const targetHeight = stageSize.height * (compact ? 0.66 : 0.74);
+    const nextScale = Math.min(targetWidth / provinceWidth, targetHeight / provinceHeight);
+
+    return Math.min(Math.max(nextScale, 0.55), 3.2);
+  }, [
+    fitReady,
+    height,
+    provinceBounds.height,
+    provinceBounds.width,
+    stageSize.height,
+    stageSize.width,
+    width,
+  ]);
+
+
+  const gestures = useMapGestures({
+    minScale: fitScale,
+    maxScale: 4,
+    defaultScale: fitScale,
+    doubleTapScale: Math.max(2.1, fitScale * 1.5),
+    onDoubleTap: () => setSelectedCityId(null),
+  });
+  const { transform, isGesturing, canReset, handlers, stageRef, reset, zoomIn, zoomOut, setTransform } =
+    gestures;
+  const overlayOpen = Boolean(selectedCityId) || sheetOpen;
 
   useEffect(() => {
     return () => {
@@ -489,10 +325,6 @@ export default function ProvinceMap({
   useEffect(() => {
     localMemoriesRef.current = localMemories;
   }, [localMemories]);
-
-  useEffect(() => {
-    cameraRef.current = camera;
-  }, [camera]);
 
   useEffect(() => {
     return () => {
@@ -523,25 +355,35 @@ export default function ProvinceMap({
   }, []);
 
   useEffect(() => {
-    const frame = frameRef.current;
-    if (!frame) return;
+    const element = stageRef.current;
+    if (!element) return;
 
-    const updateScale = () => {
-      const { width: renderedWidth } = frame.getBoundingClientRect();
-      setFrameScale(renderedWidth / width);
+    const updateSize = () => {
+      const rect = element.getBoundingClientRect();
+      setStageSize({ width: rect.width, height: rect.height });
     };
 
-    updateScale();
+    updateSize();
 
-    const observer = new ResizeObserver(updateScale);
-    observer.observe(frame);
-    window.addEventListener("resize", updateScale);
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(element);
+    window.addEventListener("resize", updateSize);
 
     return () => {
       observer.disconnect();
-      window.removeEventListener("resize", updateScale);
+      window.removeEventListener("resize", updateSize);
     };
-  }, [width]);
+  }, [stageRef]);
+
+
+  useEffect(() => {
+    if (!fitReady || fitAppliedRef.current) return;
+
+    fitAppliedRef.current = true;
+    reset();
+    // Fit exactly once after the stage is measured; later resizes keep the user view.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fitReady]);
 
   const mapData = useMemo(() => {
     const cityPoint = (city: Pick<City, "id">) => cityPoints[city.id] ?? [width / 2, height / 2];
@@ -567,27 +409,211 @@ export default function ProvinceMap({
     };
   }, [cityAssets, cityPoints, height, litCityIds, localMemories, mapPaths, provinceCities, width]);
 
-  const selectedPoint = mapData.cities.find((city) => city.id === selectedCityId);
-  const cardAnchor = selectedPoint
+  const markers = useMemo(() => {
+    if (!stageSize.width || !stageSize.height) return [];
+
+    const fit = Math.min(stageSize.width / width, stageSize.height / height);
+    const positioned = mapData.cities.map((city) => ({
+      ...city,
+      sx: stageSize.width / 2 + (city.x - width / 2) * fit * transform.scale + transform.x,
+      sy: stageSize.height / 2 + (city.y - height / 2) * fit * transform.scale + transform.y,
+    }));
+
+    // Dense provinces (e.g. Sichuan) cannot show every landmark at fit zoom
+    // without unreadable overlap. Keep the highest-priority points per screen
+    // cell; the rest appear as the user zooms in or via the place list.
+    const priorityOf = (city: (typeof positioned)[number]) => {
+      if (city.id === selectedCityId || city.id === hoveredCityId) return 3;
+      if (city.lit) return 2;
+      if (city.kind === "hike") return 1;
+
+      return 1.5;
+    };
+    const ordered = [...positioned].sort(
+      (a, b) => priorityOf(b) - priorityOf(a) || a.sy - b.sy || a.sx - b.sx,
+    );
+    const kept: typeof positioned = [];
+    const minGap = 40;
+
+    for (const city of ordered) {
+      const pinned = city.id === selectedCityId || city.id === hoveredCityId;
+      const collides = kept.some(
+        (item) => Math.hypot(item.sx - city.sx, item.sy - city.sy) < minGap,
+      );
+
+      if (pinned || !collides) kept.push(city);
+    }
+
+    return kept.sort((a, b) => a.sy - b.sy || a.sx - b.sx);
+  }, [
+    height,
+    hoveredCityId,
+    mapData.cities,
+    selectedCityId,
+    stageSize.height,
+    stageSize.width,
+    transform.scale,
+    transform.x,
+    transform.y,
+    width,
+  ]);
+
+  const labelPlacements = useMemo(() => {
+    const priorityOf = (city: (typeof markers)[number]) => {
+      if (city.id === selectedCityId || city.id === hoveredCityId) return 3;
+      if (city.lit) return 2;
+      if (city.kind === "hike") return 1;
+
+      return 1.5;
+    };
+    const ordered = [...markers].sort(
+      (a, b) => priorityOf(b) - priorityOf(a) || a.sy - b.sy || a.sx - b.sx,
+    );
+    const placed: { left: number; right: number; top: number; bottom: number }[] = [];
+    const markerBoxes = markers.map((city) => ({
+      id: city.id,
+      left: city.sx - 20,
+      right: city.sx + 20,
+      top: city.sy - 20,
+      bottom: city.sy + 20,
+    }));
+    const overlaps = (
+      a: { left: number; right: number; top: number; bottom: number },
+      b: { left: number; right: number; top: number; bottom: number },
+    ) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    const placements = new Map<string, "below" | "above" | "right" | "left">();
+
+    for (const city of ordered) {
+      const labelWidth = Math.min(110, city.name.length * 13 + 20);
+      const labelHeight = 22;
+      const candidates = [
+        {
+          key: "below" as const,
+          left: city.sx - labelWidth / 2,
+          right: city.sx + labelWidth / 2,
+          top: city.sy + 22,
+          bottom: city.sy + 22 + labelHeight,
+        },
+        {
+          key: "above" as const,
+          left: city.sx - labelWidth / 2,
+          right: city.sx + labelWidth / 2,
+          top: city.sy - 22 - labelHeight,
+          bottom: city.sy - 22,
+        },
+        {
+          key: "right" as const,
+          left: city.sx + 22,
+          right: city.sx + 22 + labelWidth,
+          top: city.sy - labelHeight / 2,
+          bottom: city.sy + labelHeight / 2,
+        },
+        {
+          key: "left" as const,
+          left: city.sx - 22 - labelWidth,
+          right: city.sx - 22,
+          top: city.sy - labelHeight / 2,
+          bottom: city.sy + labelHeight / 2,
+        },
+      ];
+
+      for (const box of candidates) {
+        if (
+          box.left < 2 ||
+          box.right > stageSize.width - 2 ||
+          box.top < 2 ||
+          box.bottom > stageSize.height - 2
+        ) {
+          continue;
+        }
+        if (markerBoxes.some((marker) => marker.id !== city.id && overlaps(box, marker))) {
+          continue;
+        }
+        if (placed.some((item) => overlaps(box, item))) {
+          continue;
+        }
+
+        placed.push(box);
+        placements.set(city.id, box.key);
+        break;
+      }
+    }
+
+    return placements;
+  }, [hoveredCityId, markers, selectedCityId, stageSize.height, stageSize.width]);
+
+  const selectedMarker = markers.find((city) => city.id === selectedCityId) ?? null;
+  const cardAnchor = selectedMarker
     ? (() => {
-        const renderedWidth = width * frameScale;
-        const renderedHeight = height * frameScale;
-        const rightLimit = Math.max(memoryCardWidth + 24, renderedWidth - cityListPanelWidth);
-        const anchorX = (selectedPoint.x * camera.scale + camera.x) * frameScale;
-        const anchorY = (selectedPoint.y * camera.scale + camera.y) * frameScale;
-        const side = anchorX + memoryCardGap + memoryCardWidth > rightLimit ? "left" : "right";
-        const x =
+        const cardWidth = 340;
+        const gap = 26;
+        const side =
+          selectedMarker.sx + gap + cardWidth > stageSize.width - 12 ? "left" : "right";
+        const rawX =
           side === "right"
-            ? Math.min(anchorX + memoryCardGap, rightLimit - memoryCardWidth - 12)
-            : Math.max(anchorX - memoryCardGap - memoryCardWidth, 12);
+            ? selectedMarker.sx + gap
+            : selectedMarker.sx - gap - cardWidth;
+        const x = Math.max(12, Math.min(rawX, Math.max(12, stageSize.width - cardWidth - 12)));
         const y = Math.min(
-          Math.max(anchorY - 170, 82),
-          Math.max(82, renderedHeight - memoryCardMaxHeight),
+          Math.max(selectedMarker.sy - 170, 16),
+          Math.max(16, stageSize.height - 480),
         );
 
         return { x, y, side } satisfies CardAnchor;
       })()
     : null;
+
+  const focusCity = (city: Pick<City, "id">) => {
+    const point = mapData.cities.find((candidate) => candidate.id === city.id);
+    if (!point || !stageSize.width || !stageSize.height) return;
+
+    const compact = stageSize.width < 640;
+    const fit = Math.min(stageSize.width / width, stageSize.height / height);
+    const targetScale = Math.min(4, Math.max(fitScale * 1.45, compact ? 1.7 : 1.5));
+    const baseX = (point.x - width / 2) * fit;
+    const baseY = (point.y - height / 2) * fit;
+    const screenX = stageSize.width * (compact ? 0.5 : 0.46);
+    const screenY = stageSize.height * (compact ? 0.28 : 0.44);
+
+    setTransform({
+      scale: targetScale,
+      x: screenX - stageSize.width / 2 - baseX * targetScale,
+      y: screenY - stageSize.height / 2 - baseY * targetScale,
+    });
+  };
+
+  const handleSelectCity = (cityId: string, lit: boolean) => {
+    const city = provinceCities.find((candidate) => candidate.id === cityId);
+    setSelectedCityId(cityId);
+    setSheetOpen(false);
+    if (city) focusCity(city);
+    if (!lit) {
+      setNudgedCityId(cityId);
+      if (nudgeTimeoutRef.current) window.clearTimeout(nudgeTimeoutRef.current);
+      nudgeTimeoutRef.current = window.setTimeout(() => setNudgedCityId(null), 520);
+    }
+  };
+
+  const resetCamera = () => {
+    setSelectedCityId(null);
+    reset();
+  };
+
+  useEffect(() => {
+    if (!fitReady) return;
+
+    const cityId = new URLSearchParams(window.location.search).get("city");
+    const city = provinceCities.find((candidate) => candidate.id === cityId);
+    if (!city) return;
+
+    const timer = window.setTimeout(() => {
+      handleSelectCity(city.id, litCityIds.has(city.id));
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+    // Deep links focus once after the initial fit is applied.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fitReady, provinceCities]);
 
   const handleSaveMemory = async (cityId: string, memory: Memory) => {
     if (!isAdmin) throw new Error("Admin mode required");
@@ -687,555 +713,325 @@ export default function ProvinceMap({
     setCityAssets(data.assets);
   };
 
-  const focusCity = (city: Pick<City, "id" | "lng" | "lat">) => {
-    const point = mapData.cities.find((candidate) => candidate.id === city.id);
-    if (!point) return;
-
-    const scale = clampZoom(Math.max(cameraRef.current.scale, 1.62));
-    setCamera({
-      scale,
-      x: width / 2 - point.x * scale - 150,
-      y: height / 2 - point.y * scale + 12,
-    });
-  };
-
-  const handleSelectCity = (cityId: string, lit: boolean) => {
-    const city = provinceCities.find((candidate) => candidate.id === cityId);
-    setSelectedCityId(cityId);
-    if (city) focusCity(city);
-    if (!lit) {
-      setNudgedCityId(cityId);
-      if (nudgeTimeoutRef.current) window.clearTimeout(nudgeTimeoutRef.current);
-      nudgeTimeoutRef.current = window.setTimeout(() => setNudgedCityId(null), 520);
-    }
-  };
-
-  const resetCamera = () => {
-    setSelectedCityId(null);
-    setCamera({ scale: 1, x: 0, y: 0 });
-  };
-
-  useEffect(() => {
-    const cityId = new URLSearchParams(window.location.search).get("city");
-    const city = provinceCities.find((candidate) => candidate.id === cityId);
-    if (!city) return;
-
-    const timer = window.setTimeout(() => {
-      setSelectedCityId(city.id);
-      focusCity(city);
-    }, 0);
-
-    return () => window.clearTimeout(timer);
-    // Run after city coordinates are projected so deep links can focus the map.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapData.cities, provinceCities]);
-
-  const zoomAt = (clientX: number, clientY: number, delta: number) => {
-    const frame = frameRef.current;
-    if (!frame) return;
-
-    const rect = frame.getBoundingClientRect();
-    const pointerX = (clientX - rect.left) / frameScale;
-    const pointerY = (clientY - rect.top) / frameScale;
-
-    setCamera((current) => {
-      const nextScale = clampZoom(current.scale * delta);
-      const mapX = (pointerX - current.x) / current.scale;
-      const mapY = (pointerY - current.y) / current.scale;
-
-      return {
-        scale: nextScale,
-        x: pointerX - mapX * nextScale,
-        y: pointerY - mapY * nextScale,
-      };
-    });
-  };
-
-  const zoomFromCenter = (delta: number) => {
-    const frame = frameRef.current;
-    const rect = frame?.getBoundingClientRect();
-    const centerX = rect ? rect.left + rect.width / 2 : 0;
-    const centerY = rect ? rect.top + rect.height / 2 : 0;
-
-    zoomAt(centerX, centerY, delta);
-  };
-
-  const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    const delta = event.deltaY < 0 ? 1.12 : 0.88;
-    zoomAt(event.clientX, event.clientY, delta);
-  };
-
-  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    const target = event.target as HTMLElement;
-    const mapMarker = target.closest("[data-map-marker]");
-    if (target.closest("article, aside") || (target.closest("button, input") && !mapMarker)) return;
-
-    activePointersRef.current.set(event.pointerId, {
-      clientX: event.clientX,
-      clientY: event.clientY,
-    });
-    dragMovedRef.current = false;
-    suppressClickRef.current = false;
-    if (activePointersRef.current.size === 2) {
-      const points = [...activePointersRef.current.values()];
-      const midpoint = getGestureMidpoint(points[0], points[1]);
-      pinchStateRef.current = {
-        startDistance: getGestureDistance(points[0], points[1]),
-        startMidpoint: midpoint,
-        startCamera: cameraRef.current,
-      };
-      dragStateRef.current = null;
-    } else {
-      dragStateRef.current = {
-        pointerId: event.pointerId,
-        startClientX: event.clientX,
-        startClientY: event.clientY,
-        startCamera: cameraRef.current,
-      };
-    }
-    // Capture is deferred to handlePointerMove: capturing on pointerdown makes
-    // some Chromium builds (notably the packaged Electron app) retarget the
-    // subsequent click to this container, swallowing city/province clicks.
-    setDragging(true);
-  };
-
-  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!activePointersRef.current.has(event.pointerId)) return;
-
-    activePointersRef.current.set(event.pointerId, {
-      clientX: event.clientX,
-      clientY: event.clientY,
-    });
-
-    if (pinchStateRef.current && activePointersRef.current.size >= 2) {
-      const points = [...activePointersRef.current.values()];
-      const nextDistance = getGestureDistance(points[0], points[1]);
-      const nextMidpoint = getGestureMidpoint(points[0], points[1]);
-      const startDistance = Math.max(1, pinchStateRef.current.startDistance);
-      const nextScale = clampZoom(
-        pinchStateRef.current.startCamera.scale * (nextDistance / startDistance),
-      );
-      const frame = frameRef.current;
-      const rect = frame?.getBoundingClientRect();
-      const midpointX = rect ? (nextMidpoint.clientX - rect.left) / frameScale : width / 2;
-      const midpointY = rect ? (nextMidpoint.clientY - rect.top) / frameScale : height / 2;
-      const startMidpointX = rect
-        ? (pinchStateRef.current.startMidpoint.clientX - rect.left) / frameScale
-        : midpointX;
-      const startMidpointY = rect
-        ? (pinchStateRef.current.startMidpoint.clientY - rect.top) / frameScale
-        : midpointY;
-      const mapX =
-        (startMidpointX - pinchStateRef.current.startCamera.x) /
-        pinchStateRef.current.startCamera.scale;
-      const mapY =
-        (startMidpointY - pinchStateRef.current.startCamera.y) /
-        pinchStateRef.current.startCamera.scale;
-
-      dragMovedRef.current = true;
-      suppressClickRef.current = true;
-      if (!event.currentTarget.hasPointerCapture(event.pointerId)) {
-        event.currentTarget.setPointerCapture(event.pointerId);
-      }
-      setCamera({
-        scale: nextScale,
-        x: midpointX - mapX * nextScale,
-        y: midpointY - mapY * nextScale,
-      });
-      return;
-    }
-
-    const dragState = dragStateRef.current;
-    if (!dragState || dragState.pointerId !== event.pointerId) return;
-
-    const dx = (event.clientX - dragState.startClientX) / frameScale;
-    const dy = (event.clientY - dragState.startClientY) / frameScale;
-
-    if (Math.abs(dx) + Math.abs(dy) > 6) {
-      dragMovedRef.current = true;
-      suppressClickRef.current = true;
-      if (!event.currentTarget.hasPointerCapture(event.pointerId)) {
-        event.currentTarget.setPointerCapture(event.pointerId);
-      }
-    }
-
-    setCamera({
-      ...dragState.startCamera,
-      x: dragState.startCamera.x + dx,
-      y: dragState.startCamera.y + dy,
-    });
-  };
-
-  const handlePointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
-    activePointersRef.current.delete(event.pointerId);
-    if (dragStateRef.current?.pointerId === event.pointerId) {
-      dragStateRef.current = null;
-    }
-    if (activePointersRef.current.size < 2) {
-      pinchStateRef.current = null;
-    }
-    if (activePointersRef.current.size === 1) {
-      const [remainingPointerId, point] = [...activePointersRef.current.entries()][0];
-      dragStateRef.current = {
-        pointerId: remainingPointerId,
-        startClientX: point.clientX,
-        startClientY: point.clientY,
-        startCamera: cameraRef.current,
-      };
-    } else if (activePointersRef.current.size === 0) {
-      setDragging(false);
-    }
-  };
-
   return (
-    <div
-      ref={frameRef}
-      className={`relative mx-auto aspect-[1120/760] w-[min(100%,1120px)] touch-none overflow-visible ${
-        dragging ? "cursor-grabbing" : "cursor-grab"
-      }`}
-      onWheel={handleWheel}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerUp}
-      onClick={(event) => {
-        if (dragMovedRef.current || suppressClickRef.current) {
-          dragMovedRef.current = false;
-          suppressClickRef.current = false;
-          return;
-        }
-        const target = event.target as HTMLElement;
-        if (!target.closest("button, article")) setSelectedCityId(null);
-      }}
-    >
-      <div
-        className="absolute left-0 top-0 z-0 origin-top-left"
-        style={{
-          width,
-          height,
-          transformOrigin: "0 0",
-          transform: `scale(${frameScale})`,
-        }}
-      >
-        <motion.div
-          className="absolute left-0 top-0 origin-top-left"
-          animate={{ scale: camera.scale, x: camera.x, y: camera.y }}
-          transition={spring}
-          style={{
-            width,
-            height,
-            transformOrigin: "0 0",
+    <div className="relative flex h-full min-h-0">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div
+          ref={stageRef}
+          data-map-stage
+          className={`relative min-h-0 flex-1 touch-none select-none overflow-hidden ${
+            isGesturing ? "cursor-grabbing" : "cursor-grab"
+          }`}
+          onPointerDown={handlers.onPointerDown}
+          onPointerMove={handlers.onPointerMove}
+          onPointerUp={handlers.onPointerUp}
+          onPointerCancel={handlers.onPointerCancel}
+          onClick={(event) => {
+            if (gestures.consumeMoved()) return;
+            const target = event.target as HTMLElement;
+            if (!target.closest("button, a, input")) setSelectedCityId(null);
           }}
         >
-          <svg
-            className="h-full w-full overflow-visible drop-shadow-[0_18px_30px_rgba(168,200,220,0.16)]"
-            viewBox={`0 0 ${width} ${height}`}
-            role="img"
-            aria-label={`${province.name} province map`}
+          <div
+            className={`map-gesture-layer absolute inset-0 ${
+              isGesturing ? "" : "transition-transform duration-300 ease-out"
+            }`}
+            style={{
+              transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})`,
+            }}
           >
-            <defs>
-              <filter id="provinceGlow" x="-20%" y="-20%" width="140%" height="140%">
-                <feGaussianBlur stdDeviation="4" result="blur" />
-                <feFlood floodColor={colors.bloom} floodOpacity="0.36" />
-                <feComposite in2="blur" operator="in" />
-                <feMerge>
-                  <feMergeNode />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
-              </filter>
-            </defs>
-
-            {mapData.paths.map((path) => (
-              <path
-                key={path.id}
-                d={path.d}
-                fill={path.active ? colors.sakura : colors.dim}
-                fillOpacity={path.active ? 0.44 : 0.12}
-                stroke={path.active ? colors.bloom : colors.dim}
-                strokeOpacity={path.active ? 0.86 : 0.45}
-                strokeWidth={path.active ? 2.4 : 1.2}
-                strokeLinejoin="round"
-                filter={path.active ? "url(#provinceGlow)" : undefined}
-              />
-            ))}
-
-          </svg>
-
-          {mapData.cities.map((city) => {
-            const selected = city.id === selectedCityId;
-            const faded = selectedCityId && !selected;
-            const nudged = nudgedCityId === city.id;
-            const layout = getMarkerLayout(city, selected);
-
-            return (
-              <motion.button
-                key={city.id}
-                className="group absolute text-left transition duration-300"
-                initial={false}
-                animate={{
-                  x: nudged ? [0, -3, 3, -2, 0] : 0,
-                }}
-                transition={{ duration: nudged ? 0.42 : 0.24 }}
-                style={{
-                  left: city.x - layout.width / 2,
-                  top: city.y - layout.height / 2,
-                  width: layout.width,
-                  height: layout.height,
-                  opacity: faded ? 0.28 : 1,
-                }}
-                data-map-marker
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  if (dragMovedRef.current || suppressClickRef.current) {
-                    dragMovedRef.current = false;
-                    suppressClickRef.current = false;
-                    return;
-                  }
-                  handleSelectCity(city.id, city.lit);
-                }}
-                aria-label={`${city.lit ? "查看" : "添加"}${city.name}回忆`}
-              >
-                <CityMarker city={city} lit={city.lit} selected={selected} />
-              </motion.button>
-            );
-          })}
-        </motion.div>
-      </div>
-
-      <div
-        className="absolute left-3 top-3 z-40 flex items-center gap-2 rounded-[8px] border border-[#D8DDD8]/85 bg-[#FAFBF7]/86 p-2 shadow-[0_10px_28px_rgba(90,102,112,0.08)] backdrop-blur"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <button
-          className="grid h-11 w-11 place-items-center rounded-[7px] text-[#5A6670] transition hover:bg-[#D6E8F0]/45"
-          type="button"
-          onClick={() => zoomFromCenter(0.88)}
-          aria-label="缩小地图"
-        >
-          <Minus className="h-4 w-4" />
-        </button>
-        <span className="min-w-12 text-center text-xs font-semibold text-[#5A6670]/70">
-          {Math.round(camera.scale * 100)}%
-        </span>
-        <button
-          className="grid h-11 w-11 place-items-center rounded-[7px] text-[#5A6670] transition hover:bg-[#F5DCE0]/55"
-          type="button"
-          onClick={() => zoomFromCenter(1.12)}
-          aria-label="放大地图"
-        >
-          <Plus className="h-4 w-4" />
-        </button>
-        <button
-          className="grid h-11 w-11 place-items-center rounded-[7px] text-[#5A6670] transition hover:bg-[#D4E8D0]/55"
-          type="button"
-          onClick={resetCamera}
-          aria-label="重置地图视角"
-        >
-          <RotateCcw className="h-4 w-4" />
-        </button>
-      </div>
-
-      <aside
-        className="absolute right-0 top-3 z-40 hidden w-[230px] rounded-[8px] border border-[#D8DDD8]/85 bg-[#FAFBF7]/90 p-3 shadow-[0_16px_34px_rgba(90,102,112,0.10)] backdrop-blur sm:block"
-        onClick={(event) => event.stopPropagation()}
-        onPointerDown={(event) => event.stopPropagation()}
-        onPointerMove={(event) => event.stopPropagation()}
-        onWheel={(event) => event.stopPropagation()}
-        aria-label={`${province.name}地点列表`}
-      >
-        <div className="mb-2 flex items-baseline justify-between gap-2">
-          <h2 className="text-sm font-semibold text-[#5A6670]">地点</h2>
-          <span className="text-xs font-medium text-[#5A6670]/72">
-            {filteredCityList.length}/{provinceCities.length}
-          </span>
-        </div>
-        <div className="mb-2 flex gap-0.5 rounded-[6px] bg-[#D6E8F0]/26 p-0.5">
-          {([
-            ["all", "全部"],
-            ["city", "城市"],
-            ["hike", "爬山"],
-          ] as const).map(([key, label]) => (
-            <button
-              key={key}
-              className={`flex-1 rounded-[5px] px-1 py-1 text-[11px] font-semibold transition ${
-                placeFilter === key
-                  ? "bg-[#FAFBF7] text-[#5A6670] shadow-[0_2px_6px_rgba(90,102,112,0.10)]"
-                  : "text-[#5A6670]/72 hover:text-[#5A6670]"
-              }`}
-              type="button"
-              onClick={() => setPlaceFilter(key)}
-              aria-pressed={placeFilter === key}
+            <svg
+              className="h-full w-full overflow-visible drop-shadow-[0_6px_18px_rgba(90,102,112,0.10)]"
+              viewBox={`0 0 ${width} ${height}`}
+              preserveAspectRatio="xMidYMid meet"
+              role="img"
+              aria-label={`${province.name}省地图`}
             >
-              {label}
-            </button>
-          ))}
-        </div>
-        <input
-          className="mb-2 w-full rounded-[6px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/80 px-2.5 py-1.5 text-xs text-[#5A6670] placeholder:text-[#5A6670]/72 outline-none transition focus:border-[#A8C8DC] focus:bg-white"
-          value={placeQuery}
-          onChange={(event) => setPlaceQuery(event.target.value)}
-          placeholder="搜索地点"
-          aria-label={`搜索${province.name}地点`}
-        />
-        <div className="max-h-[352px] space-y-1 overflow-y-auto pr-1">
-          {listGroups.map((group) => (
-            <div key={group.key} className="space-y-1">
-              {group.label && (
-                <p className="px-2 pb-0.5 pt-1 text-[10px] font-semibold tracking-wide text-[#5A6670]/72">
-                  {group.label}
-                  <span className="ml-1 font-medium text-[#5A6670]/72">{group.cities.length}</span>
-                </p>
-              )}
-              {group.cities.map((city) => {
-                const lit = litCityIds.has(city.id);
-                const selected = city.id === selectedCityId;
+              <defs>
+                <filter id="provinceGlow" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="4" result="blur" />
+                  <feFlood floodColor="#DE8FA2" floodOpacity="0.34" />
+                  <feComposite in2="blur" operator="in" />
+                  <feMerge>
+                    <feMergeNode />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+
+              {mapData.paths.map((path) => {
+                const activeLit = path.active && provinceLit;
 
                 return (
-                  <button
-                    key={city.id}
-                    className={`flex w-full items-center justify-between gap-3 rounded-[7px] px-3 py-2 text-left text-sm transition ${
-                      selected
-                        ? "bg-[#F5DCE0] text-[#E8B8C2] shadow-[0_8px_18px_rgba(232,184,194,0.16)]"
-                        : "text-[#5A6670]/78 hover:bg-[#D6E8F0]/34"
-                    }`}
-                    type="button"
-                    onClick={() => handleSelectCity(city.id, lit)}
-                  >
-                    <span className="flex min-w-0 items-center gap-2">
-                      {city.kind === "hike" ? (
-                        <Mountain
-                          className={`h-3.5 w-3.5 shrink-0 ${lit ? "text-[#E8B8C2]" : "text-[#5A6670]/72"}`}
-                          strokeWidth={2.2}
-                        />
-                      ) : (
-                        <span
-                          className={`h-2.5 w-2.5 shrink-0 rounded-full border-2 border-[#FAFBF7] ${
-                            lit ? "bg-[#E8B8C2] shadow-[0_0_10px_rgba(232,184,194,0.55)]" : "bg-[#D8DDD8]"
-                          }`}
-                        />
-                      )}
-                      <span className="truncate font-semibold">{city.name}</span>
-                    </span>
-                    <span className={`shrink-0 text-[11px] ${lit ? "text-[#E8B8C2]/80" : "text-[#5A6670]/72"}`}>
-                      {lit ? "已去过" : "未去过"}
-                    </span>
-                  </button>
+                  <path
+                    key={path.id}
+                    d={path.d}
+                    data-province-active={path.active ? "true" : undefined}
+                    fill={activeLit ? "#F5D5DC" : path.active ? "#F2F4F0" : "#E5E9E6"}
+                    fillOpacity={path.active ? 1 : 0.34}
+                    stroke={activeLit ? "#DE8FA2" : "#CFD6D2"}
+                    strokeOpacity={path.active ? 1 : 0.34}
+                    strokeWidth={path.active ? 2 : 1}
+                    strokeLinejoin="round"
+                    filter={activeLit ? "url(#provinceGlow)" : undefined}
+                  />
                 );
               })}
-            </div>
-          ))}
-          {filteredCityList.length === 0 && (
-            <p className="px-2 py-6 text-center text-xs text-[#5A6670]/72">没有匹配的地点</p>
+            </svg>
+          </div>
+
+          <div className="pointer-events-none absolute inset-0 z-10">
+            {markers.map((city) => {
+              const selected = city.id === selectedCityId;
+              const faded = Boolean(selectedCityId) && !selected;
+              const nudged = nudgedCityId === city.id;
+              const labelPlacement = labelPlacements.get(city.id);
+              const showLabel =
+                selected || hoveredCityId === city.id || Boolean(labelPlacement);
+              const labelPositionClass =
+                labelPlacement === "above"
+                  ? "left-1/2 bottom-[50px] -translate-x-1/2"
+                  : labelPlacement === "right"
+                    ? "left-[50px] top-1/2 -translate-y-1/2"
+                    : labelPlacement === "left"
+                      ? "right-[50px] top-1/2 -translate-y-1/2"
+                      : "left-1/2 top-[50px] -translate-x-1/2";
+
+              return (
+                <motion.button
+                  key={city.id}
+                  className="group pointer-events-auto absolute grid h-14 w-14 place-items-center rounded-full text-left transition-opacity duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9788F]/45"
+                  initial={false}
+                  animate={{ x: nudged ? [0, -3, 3, -2, 0] : 0 }}
+                  transition={{ duration: nudged ? 0.42 : 0.24 }}
+                  style={{
+                    left: city.sx - 28,
+                    top: city.sy - 28,
+                    zIndex: selected ? 30 : 10,
+                    opacity: faded ? 0.3 : 1,
+                  }}
+                  data-city-marker
+                  data-city-id={city.id}
+                  data-city-lit={city.lit ? "true" : "false"}
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    if (gestures.consumeMoved()) return;
+                    handleSelectCity(city.id, city.lit);
+                  }}
+                  onMouseEnter={() => setHoveredCityId(city.id)}
+                  onMouseLeave={() =>
+                    setHoveredCityId((current) => (current === city.id ? null : current))
+                  }
+                  aria-label={`${city.lit ? "查看" : "添加"}${city.name}回忆`}
+                >
+                  <span className="relative grid h-11 w-11 place-items-center">
+                    {city.kind === "hike" && (
+                      <span
+                        className="absolute inset-0 rounded-full bg-[#EAF3E7]/90 shadow-[0_4px_12px_rgba(79,122,87,0.18)]"
+                        aria-hidden="true"
+                      />
+                    )}
+                    {selected && (
+                      <span
+                        className="absolute inset-0 rounded-full ring-2 ring-[#D9788F]/50"
+                        aria-hidden="true"
+                      />
+                    )}
+                    {city.sprite === cityFallbackSprite ? (
+                      <span
+                        className={`relative block h-8 w-8 rounded-full border-2 border-white shadow-[0_4px_12px_rgba(90,102,112,0.18)] ${
+                          city.lit ? "bg-[#DE8FA2]" : "bg-[#CFD6D2]"
+                        }`}
+                      />
+                    ) : (
+                      <span
+                        className={`relative block ${
+                          selected ? "h-11 w-11" : "h-9 w-9"
+                        } transition-all duration-200`}
+                      >
+                        <LandmarkSprite city={city} lit={city.lit} />
+                      </span>
+                    )}
+                  </span>
+                  {showLabel && (
+                    <span
+                      className={`pointer-events-none absolute ${labelPositionClass} whitespace-nowrap rounded-full border border-[#5A6670]/8 bg-white/88 px-2.5 py-1 text-[11px] font-semibold text-[#3F4B54] shadow-[0_6px_16px_rgba(90,102,112,0.12)] backdrop-blur ${
+                        selected ? "ring-1 ring-[#D9788F]/35" : ""
+                      }`}
+                    >
+                      {city.name}
+                    </span>
+                  )}
+                </motion.button>
+              );
+            })}
+          </div>
+
+          <div
+            data-map-controls
+            className={`absolute right-3 top-3 z-20 flex flex-col gap-2 transition-opacity duration-200 ${
+              overlayOpen ? "pointer-events-none opacity-0" : "opacity-100"
+            }`}
+          >
+            <button
+              className="tap-feedback grid h-11 w-11 place-items-center rounded-full border border-[#D8DDD8]/85 bg-[#FAFBF7]/88 text-[#5A6670] shadow-[0_10px_24px_rgba(90,102,112,0.12)] backdrop-blur transition disabled:opacity-35"
+              type="button"
+              onClick={() => zoomIn()}
+              disabled={transform.scale >= 4}
+              aria-label="放大地图"
+            >
+              <Plus className="h-5 w-5" strokeWidth={1.75} />
+            </button>
+            <button
+              className="tap-feedback grid h-11 w-11 place-items-center rounded-full border border-[#D8DDD8]/85 bg-[#FAFBF7]/88 text-[#5A6670] shadow-[0_10px_24px_rgba(90,102,112,0.12)] backdrop-blur transition disabled:opacity-35"
+              type="button"
+              onClick={() => zoomOut()}
+              disabled={transform.scale <= fitScale + 0.001}
+              aria-label="缩小地图"
+            >
+              <Minus className="h-5 w-5" strokeWidth={1.75} />
+            </button>
+            {canReset && (
+              <button
+                className="tap-feedback grid h-11 w-11 place-items-center rounded-full border border-[#D8DDD8]/85 bg-[#FAFBF7]/88 text-[#5A6670] shadow-[0_10px_24px_rgba(90,102,112,0.12)] backdrop-blur transition"
+                type="button"
+                onClick={resetCamera}
+                aria-label="重置地图视角"
+              >
+                <RotateCcw className="h-4 w-4" strokeWidth={1.75} />
+              </button>
+            )}
+          </div>
+
+          <div
+            data-map-legend
+            className={`absolute bottom-3 left-3 z-20 flex items-center gap-4 rounded-full border border-[#D8DDD8]/80 bg-[#FAFBF7]/88 px-4 py-2 text-xs font-medium text-[#5A6670] shadow-[0_8px_22px_rgba(90,102,112,0.08)] backdrop-blur transition-opacity duration-200 ${
+              overlayOpen ? "pointer-events-none opacity-0" : "opacity-100"
+            }`}
+          >
+            <span className="flex items-center gap-1.5">
+              <span className="h-3 w-3 rounded-[2px] border border-[#DE8FA2] bg-[#F5D5DC]" />
+              已探索
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-3 w-3 rounded-[2px] border border-[#CFD6D2] bg-[#F2F4F0]" />
+              未探索
+            </span>
+          </div>
+
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedCityId(null);
+            setSheetOpen(true);
+          }}
+          data-place-entry
+          aria-expanded={sheetOpen}
+          aria-haspopup="dialog"
+          className={`mt-2 flex min-h-12 w-full shrink-0 items-center justify-between rounded-2xl border border-[#E1E5DF] bg-white px-4 text-sm font-semibold text-[#3F4B54] shadow-[0_8px_24px_rgba(90,102,112,0.08)] transition-opacity duration-200 lg:hidden ${
+            overlayOpen ? "pointer-events-none opacity-0" : "opacity-100"
+          }`}
+        >
+          <span className="flex items-center gap-2">
+            <MapPin className="h-4 w-4 text-[#B76A7B]" strokeWidth={1.75} />
+            查看本省地点 · {provinceCities.length} 处
+          </span>
+          <ChevronUp className="h-4 w-4 text-[#8A959E]" strokeWidth={1.75} />
+        </button>
+      </div>
+
+          {selectedCity && (
+            <button
+              type="button"
+              aria-label="关闭回忆卡片遮罩"
+              className="fixed inset-0 z-[45] bg-[#344451]/24 backdrop-blur-[2px] lg:hidden"
+              onClick={() => setSelectedCityId(null)}
+            />
           )}
+
+          {selectedCity && (
+            <MemoryCard
+              key={selectedCity.id}
+              city={selectedCity}
+              localMemories={localMemories[selectedCity.id] ?? []}
+              isLit={litCityIds.has(selectedCity.id)}
+              anchor={cardAnchor}
+              isAdmin={isAdmin}
+              onClose={() => setSelectedCityId(null)}
+              onSave={handleSaveMemory}
+              onSetCover={handleSetMemoryCover}
+              onUpdate={handleUpdateMemory}
+              onDelete={handleDeleteMemory}
+              landmarkImage={cityAssets[selectedCity.id] ?? selectedCity.sprite}
+              hasCustomLandmark={Boolean(cityAssets[selectedCity.id])}
+              onSaveLandmark={handleSaveCityAsset}
+              onDeleteLandmark={handleDeleteCityAsset}
+            />
+          )}
+      <aside className="hidden h-full w-[340px] shrink-0 pl-5 lg:flex">
+        <div className="flex h-full min-h-0 w-full flex-col rounded-2xl border border-[#5A6670]/10 bg-white/90 p-4 shadow-[0_10px_30px_rgba(90,102,112,0.08)]">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-[17px] font-semibold text-[#3F4B54]">本省地点</h2>
+            <span className="text-xs font-medium text-[#8A959E]">
+              {filteredCityList.length} / {provinceCities.length} 处
+            </span>
+          </div>
+          <div className="mt-3">
+            <PlaceFilters
+              filter={placeFilter}
+              onFilterChange={setPlaceFilter}
+              visitFilter={visitFilter}
+              onVisitFilterChange={setVisitFilter}
+              query={placeQuery}
+              onQueryChange={setPlaceQuery}
+              provinceName={province.name}
+            />
+          </div>
+          <div className="mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">
+            {listGroups.map((group) => (
+              <div key={group.key}>
+                {group.label && (
+                  <p className="py-1.5 text-[11px] font-semibold tracking-wide text-[#8A959E]">
+                    {group.label} · {group.cities.length}
+                  </p>
+                )}
+                {group.cities.map((city) => (
+                  <PlaceRow
+                    key={city.id}
+                    city={city}
+                    lit={litCityIds.has(city.id)}
+                    onSelect={() => handleSelectCity(city.id, litCityIds.has(city.id))}
+                  />
+                ))}
+              </div>
+            ))}
+            {filteredCityList.length === 0 && (
+              <p className="py-8 text-center text-sm text-[#8A959E]">没有匹配的地点</p>
+            )}
+          </div>
         </div>
       </aside>
 
-      {selectedCity && (
-        <MemoryCard
-          key={selectedCity.id}
-          city={selectedCity}
-          localMemories={localMemories[selectedCity.id] ?? []}
-          isLit={litCityIds.has(selectedCity.id)}
-          anchor={cardAnchor}
-          isAdmin={isAdmin}
-          onClose={() => setSelectedCityId(null)}
-          onSave={handleSaveMemory}
-        onSetCover={handleSetMemoryCover}
-        onUpdate={handleUpdateMemory}
-        onDelete={handleDeleteMemory}
-        landmarkImage={cityAssets[selectedCity.id] ?? selectedCity.sprite}
-        hasCustomLandmark={Boolean(cityAssets[selectedCity.id])}
-        onSaveLandmark={handleSaveCityAsset}
-        onDeleteLandmark={handleDeleteCityAsset}
+      <ProvincePlaceSheet
+        open={sheetOpen}
+        provinceName={province.name}
+        total={provinceCities.length}
+        resultCount={filteredCityList.length}
+        groups={listGroups}
+        litCityIds={litCityIds}
+        filter={placeFilter}
+        onFilterChange={setPlaceFilter}
+        visitFilter={visitFilter}
+        onVisitFilterChange={setVisitFilter}
+        query={placeQuery}
+        onQueryChange={setPlaceQuery}
+        onClose={() => setSheetOpen(false)}
+        onSelectCity={handleSelectCity}
       />
-      )}
     </div>
-  );
-}
-
-function CityMarker({ city, lit, selected }: Readonly<{ city: City; lit: boolean; selected: boolean }>) {
-  const isFallbackCity = city.sprite === cityFallbackSprite;
-  const layout = getMarkerLayout(city, selected);
-
-  if (isFallbackCity) {
-    return (
-      <span className="relative block h-full w-full">
-        <span
-          className={`absolute block rounded-full border-2 border-[#FAFBF7] transition duration-300 ${
-            lit
-              ? "bg-[#E8B8C2] shadow-[0_0_12px_rgba(232,184,194,0.7)]"
-              : "bg-[#D8DDD8] shadow-[0_4px_10px_rgba(90,102,112,0.08)]"
-          }`}
-          style={{
-            left: `calc(50% + ${layout.iconX}px)`,
-            top: `calc(50% + ${layout.iconY}px)`,
-            width: layout.iconSize,
-            height: layout.iconSize,
-          }}
-        />
-        <span
-          className={`absolute flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#FAFBF7]/92 px-3 py-1.5 text-xs font-semibold shadow-[0_8px_18px_rgba(90,102,112,0.10)] backdrop-blur transition duration-200 ${
-            lit
-              ? "text-[#E8B8C2] opacity-100"
-              : "text-[#5A6670]/62 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
-          }`}
-          style={{
-            left: `calc(50% + ${layout.labelX}px)`,
-            top: `calc(50% + ${layout.labelY}px)`,
-          }}
-        >
-          {city.name}
-        </span>
-      </span>
-    );
-  }
-
-  const compactLandmark = !selected;
-
-  return (
-    <span className="relative block h-full w-full">
-      <span
-        className="absolute block"
-        style={{
-          left: `calc(50% + ${layout.iconX}px)`,
-          top: `calc(50% + ${layout.iconY}px)`,
-          width: layout.iconSize,
-          height: layout.iconSize,
-        }}
-      >
-        <LandmarkSprite city={city} lit={lit} />
-      </span>
-      <span
-        className={`absolute flex items-center whitespace-nowrap rounded-full bg-[#FAFBF7]/88 font-semibold shadow-[0_8px_18px_rgba(90,102,112,0.10)] backdrop-blur transition duration-200 ${
-          compactLandmark ? "gap-1.5 px-3 py-1.5 text-xs" : "gap-2 px-4 py-2 text-sm"
-        } ${
-          compactLandmark && !lit ? "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" : "opacity-100"
-        } ${lit ? "text-[#E8B8C2]" : "text-[#5A6670]/72"}
-        }`}
-        style={{
-          left: `calc(50% + ${layout.labelX}px)`,
-          top: `calc(50% + ${layout.labelY}px)`,
-        }}
-      >
-        <span
-          className={`rounded-full border-2 border-[#FAFBF7] ${
-            compactLandmark ? "h-2 w-2" : "h-2.5 w-2.5"
-          } ${
-            lit
-              ? "bg-[#E8B8C2] shadow-[0_0_10px_rgba(232,184,194,0.65)]"
-              : "bg-[#D8DDD8]"
-          }`}
-        />
-        {city.name}
-        {city.nameEn !== city.name && (
-          <span className={lit ? "font-normal text-[#E8B8C2]/80" : "font-normal text-[#5A6670]/72"}>
-            {city.nameEn}
-          </span>
-        )}
-      </span>
-    </span>
   );
 }
 
@@ -1561,17 +1357,15 @@ function MemoryCard({
 
   return (
     <motion.article
-      className={`province-memory-card z-50 overflow-y-auto rounded-[8px] border border-[#D8DDD8] bg-[#FAFBF7]/94 text-[#5A6670] shadow-[0_18px_42px_rgba(90,102,112,0.18)] backdrop-blur ${
-        expanded
-          ? "is-expanded max-h-[min(720px,calc(100vh-92px))] w-[390px] p-6"
-          : "max-h-[min(620px,calc(100vh-110px))] w-[292px] p-5"
+      className={`province-memory-card z-50 overflow-y-auto text-[#5A6670] ${
+        expanded ? "is-expanded" : ""
       }`}
       onClick={(event) => event.stopPropagation()}
       onPointerDown={(event) => event.stopPropagation()}
       onPointerMove={(event) => event.stopPropagation()}
       onWheel={(event) => event.stopPropagation()}
-      initial={{ opacity: 0, y: 16, scale: 0.97 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
+      initial={{ opacity: 0, y: 24 }}
+      animate={{ opacity: 1, y: 0 }}
       transition={spring}
       style={
         expanded
@@ -1585,57 +1379,55 @@ function MemoryCard({
             } as CSSProperties
       }
     >
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 className="flex items-center gap-2 text-xl font-semibold">
-            <span className={`h-3 w-3 rounded-sm ${isLit ? "bg-[#E8B8C2]" : "bg-[#D8DDD8]"}`} />
-            {city.name}
-            {city.kind !== "hike" && city.nameEn !== city.name && (
-              <span className="text-sm font-normal text-[#5A6670]/72">{city.nameEn}</span>
-            )}
+      <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-[#D8DDD8] lg:hidden" aria-hidden="true" />
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="flex items-center gap-2 text-xl font-semibold text-[#3F4B54]">
+            <span className={`h-3 w-3 shrink-0 rounded-sm ${isLit ? "bg-[#DE8FA2]" : "bg-[#E1E5DF]"}`} />
+            <span className="truncate">{city.name}</span>
           </h2>
-          {city.kind === "hike" && (
-            <p className="mt-1.5 text-xs text-[#5A6670]/72">{city.landmark}</p>
+          {city.kind === "hike" && city.landmark !== city.name && (
+            <p className="mt-1.5 text-xs text-[#74808A]">{city.landmark}</p>
           )}
-          <p className="mt-2.5 flex flex-wrap items-center gap-2 text-sm text-[#5A6670]/76">
+          <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-[#74808A]">
             {memory?.date ?? "添加回忆后点亮"}
             {city.kind === "hike" && (
-              <span className="rounded-full bg-[#D6E8F0]/70 px-2 py-0.5 text-[11px] font-semibold text-[#5A6670]/70">
+              <span className="rounded-full bg-[#EAF3E7] px-2 py-0.5 text-[11px] font-semibold text-[#4F7A57]">
                 爬山 · {hikingThemeLabels[city.theme ?? "alpine"]}
               </span>
             )}
           </p>
           {city.kind === "hike" && city.elevation ? (
-            <p className="mt-1.5 text-xs font-medium text-[#5A6670]/72">
+            <p className="mt-1.5 text-xs font-medium text-[#8A959E]">
               海拔 {city.elevation.toLocaleString("zh-CN")} m · {hikingDifficulty(city.elevation)}
             </p>
           ) : null}
           {!isAdmin && (
-            <p className="mt-2 text-xs font-semibold text-[#5A6670]/72">管理员锁定，无法修改回忆</p>
+            <p className="mt-2 text-xs font-medium text-[#8A959E]">管理员锁定，无法修改回忆</p>
           )}
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           <button
-            className="grid h-11 w-11 place-items-center rounded-[6px] text-[#5A6670]/62 transition hover:bg-[#D6E8F0]/32 hover:text-[#A8C8DC]"
+            className="hidden h-11 w-11 place-items-center rounded-full text-[#74808A] transition hover:bg-[#F3F4EF] lg:grid"
             onClick={() => setExpanded((value) => !value)}
             aria-label={expanded ? "收起地点记录面板" : "展开地点记录面板"}
             type="button"
           >
-            {expanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            {expanded ? <Minimize2 className="h-4 w-4" strokeWidth={1.75} /> : <Maximize2 className="h-4 w-4" strokeWidth={1.75} />}
           </button>
           <button
-            className="grid h-11 w-11 place-items-center rounded-[6px] text-[#5A6670]/62 transition hover:bg-[#D8DDD8]/28 hover:text-[#5A6670]"
+            className="grid h-11 w-11 place-items-center rounded-full text-[#74808A] transition hover:bg-[#F3F4EF]"
             onClick={onClose}
             aria-label="关闭回忆卡片"
             type="button"
           >
-            <X className="h-5 w-5" />
+            <X className="h-5 w-5" strokeWidth={1.75} />
           </button>
         </div>
       </div>
 
       {expanded && (
-        <div className="mt-4 flex rounded-[8px] border border-[#D8DDD8]/72 bg-[#FAFBF7]/72 p-1 text-xs font-semibold text-[#5A6670]/72">
+        <div className="mt-4 flex rounded-xl bg-[#F3F4EF] p-1 text-xs font-semibold">
           {([
             ["memory", "回忆"],
             ["gallery", "相册"],
@@ -1643,8 +1435,10 @@ function MemoryCard({
           ] as const).map(([tab, label]) => (
             <button
               key={tab}
-              className={`flex-1 rounded-[7px] px-3 py-2 text-center transition ${
-                activeTab === tab ? "bg-[#F5DCE0] text-[#E8B8C2]" : "hover:bg-[#D6E8F0]/30"
+              className={`min-h-11 flex-1 rounded-lg px-3 text-center transition ${
+                activeTab === tab
+                  ? "bg-white text-[#3F4B54] shadow-[0_2px_6px_rgba(90,102,112,0.10)]"
+                  : "text-[#74808A] hover:text-[#3F4B54]"
               }`}
               type="button"
               onClick={() => setActiveTab(tab)}
@@ -1657,63 +1451,70 @@ function MemoryCard({
 
       {showMemory && (
         <>
-          <div className="mt-4 rounded-[7px] border border-[#D8DDD8]/72 bg-[#FAFBF7]/72 p-3">
-            <div className="flex items-center gap-3">
-              <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-[6px] border border-[#D8DDD8] bg-[#D6E8F0]">
-                <MemoryImage src={landmarkImage} alt={`${city.name} 地标图`} dim={!isLit} />
+          {isAdmin && (
+            <div className="mt-4 rounded-xl bg-[#F3F4EF] p-3">
+              <div className="flex items-center gap-3">
+                <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-[#E1E5DF] bg-white">
+                  <MemoryImage src={landmarkImage} alt={`${city.name} 地标图`} dim={!isLit} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-[#5A6670]">地图地标图</p>
+                  <p className="mt-1 text-[11px] leading-4 text-[#8A959E]">
+                    上传后会显示在省份地图里，不需要先点亮地点。
+                  </p>
+                </div>
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-[#5A6670]/72">地图地标图</p>
-                <p className="mt-1 text-[11px] leading-4 text-[#5A6670]/72">
-                  上传后会显示在省份地图里，不需要先点亮地点。
-                </p>
-              </div>
-            </div>
-            <input
-              ref={landmarkInputRef}
-              className="hidden"
-              type="file"
-              accept="image/*"
-              onChange={handlePickLandmark}
-              disabled={!isAdmin}
-            />
-            <div className="mt-3 flex gap-2">
-              <button
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-[6px] border border-[#A8C8DC] px-3 py-2 text-xs font-semibold text-[#A8C8DC] transition hover:bg-[#D6E8F0]/34 disabled:opacity-45"
-                type="button"
-                onClick={() => landmarkInputRef.current?.click()}
-                disabled={landmarkSaving || !isAdmin}
-              >
-                <ImagePlus className="h-3.5 w-3.5" />
-                {hasCustomLandmark ? "替换地标" : "上传地标"}
-              </button>
-              {hasCustomLandmark && (
+              <input
+                ref={landmarkInputRef}
+                className="hidden"
+                type="file"
+                accept="image/*"
+                onChange={handlePickLandmark}
+                disabled={!isAdmin}
+              />
+              <div className="mt-3 flex gap-2">
                 <button
-                  className="grid h-11 w-11 place-items-center rounded-[6px] border border-[#F5DCE0] text-[#E8B8C2] transition hover:bg-[#F5DCE0]/45 disabled:opacity-45"
+                  className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#E1E5DF] bg-white px-3 text-xs font-semibold text-[#5A6670] transition hover:bg-[#FAFBF7] disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
                   type="button"
-                  onClick={handleDeleteLandmark}
+                  onClick={() => landmarkInputRef.current?.click()}
                   disabled={landmarkSaving || !isAdmin}
-                  aria-label="删除自定义地标图"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <ImagePlus className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  {hasCustomLandmark ? "替换地标" : "上传地标"}
                 </button>
+                {hasCustomLandmark && (
+                  <button
+                    className="grid h-11 w-11 place-items-center rounded-lg border border-[#F5D5DC] text-[#BA566F] transition hover:bg-[#F5D5DC]/40 disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
+                    type="button"
+                    onClick={handleDeleteLandmark}
+                    disabled={landmarkSaving || !isAdmin}
+                    aria-label="删除自定义地标图"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  </button>
+                )}
+              </div>
+              {landmarkError && <p className="mt-2 text-xs text-[#BA566F]">{landmarkError}</p>}
+            </div>
+          )}
+
+          <div className="mt-4 rounded-xl bg-white p-2 shadow-sm">
+            <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-[#F3F4EF]">
+              <MemoryImage
+                src={memory?.image ?? landmarkImage}
+                alt={`${city.name} 回忆照片`}
+                dim={!isLit}
+                fit={memory ? "cover" : "contain"}
+              />
+              <span className="absolute bottom-2 left-2 rounded-md bg-white/90 px-2 py-1 text-[11px] font-semibold text-[#8A959E] shadow-sm">
+                {memory?.date ?? "等待第一段回忆"}
+              </span>
+              {memoryPhotos.length > 1 && (
+                <span className="absolute bottom-2 right-2 rounded-md bg-white/90 px-2 py-1 text-[11px] font-medium text-[#74808A] shadow-sm">
+                  {memoryPhotos.length} 张照片
+                </span>
               )}
             </div>
-            {landmarkError && <p className="mt-2 text-xs text-[#E8B8C2]">{landmarkError}</p>}
-          </div>
-
-          <div className="relative mt-4 aspect-[4/3] overflow-hidden rounded-[6px] border border-[#D8DDD8] bg-[#D6E8F0]">
-            <MemoryImage
-              src={memory?.image ?? landmarkImage}
-              alt={`${city.name} memory`}
-              dim={!isLit}
-              fit={memory ? "cover" : "contain"}
-            />
-            {memoryPhotos.length > 1 && (
-              <span className="absolute bottom-2 right-2 rounded-[6px] bg-[#FAFBF7]/86 px-2 py-1 text-xs font-medium text-[#5A6670]/78 shadow-[0_6px_14px_rgba(90,102,112,0.12)]">
-                {memoryPhotos.length} photos
-              </span>
-            )}
           </div>
 
           {memoryPhotos.length > 1 && (
@@ -1724,22 +1525,22 @@ function MemoryCard({
                 return (
                   <button
                     key={`${memory?.id ?? city.id}-photo-${index}`}
-                    className={`group relative aspect-square overflow-hidden rounded-[4px] border bg-[#D6E8F0] transition ${
+                    className={`group relative aspect-square overflow-hidden rounded-lg border bg-[#F3F4EF] transition ${
                       isCover
-                        ? "border-[#E8B8C2] shadow-[0_0_0_2px_rgba(245,220,224,0.75)]"
-                        : "border-[#D8DDD8] hover:border-[#E8B8C2]"
+                        ? "border-[#DE8FA2] shadow-[0_0_0_2px_rgba(245,213,220,0.8)]"
+                        : "border-[#E1E5DF] hover:border-[#DE8FA2]"
                     }`}
                     type="button"
                     onClick={() => handleSetCover(photo)}
                     aria-label={isCover ? "当前封面" : `将第 ${index + 1} 张照片设为封面`}
                     disabled={!isAdmin || isCover || Boolean(settingCover)}
                   >
-                    <MemoryImage src={photo} alt={`${city.name} memory photo ${index + 1}`} fit="cover" />
+                    <MemoryImage src={photo} alt={`${city.name} 回忆照片 ${index + 1}`} fit="cover" />
                     <span
-                      className={`absolute inset-x-1 bottom-1 rounded-[4px] bg-[#FAFBF7]/90 px-1.5 py-1 text-[10px] font-medium shadow-[0_4px_10px_rgba(90,102,112,0.10)] transition ${
+                      className={`absolute inset-x-1 bottom-1 rounded-md bg-white/92 px-1.5 py-1 text-[10px] font-medium shadow-sm transition ${
                         isCover
-                          ? "text-[#E8B8C2] opacity-100"
-                          : "text-[#5A6670]/68 opacity-0 group-hover:opacity-100"
+                          ? "text-[#B76A7B] opacity-100"
+                          : "text-[#74808A] opacity-0 group-hover:opacity-100"
                       }`}
                     >
                       {isCover ? "封面" : settingCover === photo ? "保存中" : "设封面"}
@@ -1749,34 +1550,34 @@ function MemoryCard({
               })}
             </div>
           )}
-          {coverError && <p className="mt-2 text-xs text-[#E8B8C2]">{coverError}</p>}
+          {coverError && <p className="mt-2 text-xs text-[#BA566F]">{coverError}</p>}
 
-          <p className="mt-4 text-sm leading-6 text-[#5A6670]/82">
+          <p className="mt-4 text-sm leading-6 text-[#5A6670]">
             {memory?.text ?? `写下第一段回忆后，这座${city.kind === "hike" ? "山" : "城市"}会被点亮。`}
           </p>
           {memory && localMemoryIds.has(memory.id) && (
             <div className="mt-4 flex gap-2">
               <button
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-[6px] border border-[#D8DDD8] px-3 py-2 text-xs font-medium text-[#5A6670]/70 transition hover:border-[#A8C8DC] hover:text-[#A8C8DC]"
+                className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#E1E5DF] bg-white px-3 text-xs font-semibold text-[#5A6670] transition hover:bg-[#F3F4EF] disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
                 type="button"
                 onClick={() => startEdit(memory)}
                 disabled={!isAdmin}
               >
-                <Pencil className="h-3.5 w-3.5" />
+                <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
                 编辑
               </button>
               <button
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-[6px] border border-[#F5DCE0] px-3 py-2 text-xs font-medium text-[#E8B8C2] transition hover:bg-[#F5DCE0]/55 disabled:opacity-45"
+                className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#F5D5DC] bg-white px-3 text-xs font-semibold text-[#BA566F] transition hover:bg-[#F5D5DC]/40 disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
                 type="button"
                 onClick={() => handleDelete(memory)}
                 disabled={!isAdmin || deletingMemoryId === memory.id}
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
                 {deletingMemoryId === memory.id ? "删除中" : "删除"}
               </button>
             </div>
           )}
-          {deleteError && <p className="mt-2 text-xs text-[#E8B8C2]">{deleteError}</p>}
+          {deleteError && <p className="mt-2 text-xs text-[#BA566F]">{deleteError}</p>}
         </>
       )}
 
@@ -1787,14 +1588,14 @@ function MemoryCard({
               {galleryPhotos.map((photo, index) => (
                 <span
                   key={`${city.id}-gallery-photo-${index}`}
-                  className="relative aspect-square overflow-hidden rounded-[5px] border border-[#D8DDD8] bg-[#D6E8F0]"
+                  className="relative aspect-square overflow-hidden rounded-lg border border-[#E1E5DF] bg-[#F3F4EF]"
                 >
-                  <MemoryImage src={photo} alt={`${city.name} gallery photo ${index + 1}`} fit="cover" />
+                  <MemoryImage src={photo} alt={`${city.name} 相册照片 ${index + 1}`} fit="cover" />
                 </span>
               ))}
             </div>
           ) : (
-            <p className="rounded-[7px] border border-dashed border-[#D8DDD8] px-4 py-6 text-center text-sm text-[#5A6670]/72">
+            <p className="rounded-xl border border-dashed border-[#E1E5DF] px-4 py-6 text-center text-sm text-[#74808A]">
               还没有照片，添加第一段回忆后会出现在这里。
             </p>
           )}
@@ -1802,10 +1603,10 @@ function MemoryCard({
       )}
 
       {showHistory && (
-        <div className="mt-4 border-t border-dashed border-[#D8DDD8] pt-4">
+        <div className="mt-4 border-t border-dashed border-[#E1E5DF] pt-4">
           <div className="flex items-baseline justify-between gap-3">
-            <p className="text-xs font-semibold text-[#5A6670]/70">历史记录</p>
-            <span className="text-[11px] text-[#5A6670]/72">{memories.length} 条</span>
+            <p className="text-xs font-semibold text-[#8A959E]">历史记录</p>
+            <span className="text-[11px] text-[#8A959E]">{memories.length} 条</span>
           </div>
           <div className={`mt-3 ${expanded ? "space-y-4" : "space-y-3"}`}>
             {memories.map((record, recordIndex) => {
@@ -1815,53 +1616,53 @@ function MemoryCard({
               return (
                 <article
                   key={record.id}
-                  className="rounded-[7px] border border-[#D8DDD8]/70 bg-[#FAFBF7]/72 p-3"
+                  className="rounded-xl border border-[#E1E5DF] bg-white p-3"
                 >
                   <div className="flex items-center justify-between gap-3">
-                    <p className="text-xs font-semibold text-[#5A6670]/70">{record.date}</p>
+                    <p className="text-xs font-semibold text-[#74808A]">{record.date}</p>
                     <div className="flex items-center gap-1.5">
                       {recordIndex === 0 && (
-                        <span className="rounded-full bg-[#F5DCE0]/82 px-2 py-0.5 text-[10px] font-medium text-[#E8B8C2]">
+                        <span className="rounded-full bg-[#F5D5DC] px-2 py-0.5 text-[10px] font-medium text-[#B76A7B]">
                           最新
                         </span>
                       )}
                       {editable ? (
                         <>
                           <button
-                            className="grid h-11 w-11 place-items-center rounded-[5px] text-[#5A6670]/72 transition hover:bg-[#D6E8F0]/34 hover:text-[#A8C8DC]"
+                            className="grid h-11 w-11 place-items-center rounded-full text-[#74808A] transition hover:bg-[#F3F4EF]"
                             type="button"
                             onClick={() => startEdit(record)}
                             disabled={!isAdmin}
                             aria-label={`编辑 ${record.city} ${record.date} 回忆`}
                           >
-                            <Pencil className="h-3.5 w-3.5" />
+                            <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
                           </button>
                           <button
-                            className="grid h-11 w-11 place-items-center rounded-[5px] text-[#5A6670]/72 transition hover:bg-[#F5DCE0]/46 hover:text-[#E8B8C2] disabled:opacity-40"
+                            className="grid h-11 w-11 place-items-center rounded-full text-[#74808A] transition hover:bg-[#F5D5DC]/40 hover:text-[#BA566F] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
                             type="button"
                             onClick={() => handleDelete(record)}
                             disabled={!isAdmin || deletingMemoryId === record.id}
                             aria-label={`删除 ${record.city} ${record.date} 回忆`}
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
                           </button>
                         </>
                       ) : (
-                        <span className="text-[10px] text-[#5A6670]/72">示例</span>
+                        <span className="text-[10px] text-[#8A959E]">示例</span>
                       )}
                     </div>
                   </div>
-                  <p className="mt-2 text-xs leading-5 text-[#5A6670]/72">{record.text}</p>
+                  <p className="mt-2 text-xs leading-5 text-[#74808A]">{record.text}</p>
                   {recordPhotos.length > 0 && (
                     <div className={`mt-3 grid gap-1.5 ${expanded ? "grid-cols-6" : "grid-cols-5"}`}>
                       {recordPhotos.slice(0, expanded ? 12 : 10).map((photo, photoIndex) => (
                         <span
                           key={`${record.id}-timeline-photo-${photoIndex}`}
-                          className="relative aspect-square overflow-hidden rounded-[4px] border border-[#D8DDD8] bg-[#D6E8F0]"
+                          className="relative aspect-square overflow-hidden rounded-md border border-[#E1E5DF] bg-[#F3F4EF]"
                         >
                           <MemoryImage
                             src={photo}
-                            alt={`${city.name} history photo ${photoIndex + 1}`}
+                            alt={`${city.name} 历史照片 ${photoIndex + 1}`}
                             fit="cover"
                           />
                         </span>
@@ -1877,22 +1678,22 @@ function MemoryCard({
 
       {showMemory && !formOpen && isAdmin && (
         <button
-          className="mt-4 flex w-full items-center gap-2 border-t border-dashed border-[#D8DDD8] pt-4 text-sm font-medium text-[#5A6670]/78 transition hover:text-[#A8C8DC]"
+          className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#D9788F] px-4 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(217,120,143,0.24)] transition hover:bg-[#C9647D] active:bg-[#BA566F]"
           type="button"
           onClick={() => setFormOpen(true)}
         >
-          <Plus className="h-4 w-4" />
-          {isLit ? "Add memory" : "Add memory to light"}
+          <Plus className="h-4 w-4" strokeWidth={1.75} />
+          {isLit ? "添加回忆" : "添加回忆并点亮"}
         </button>
       )}
 
       {showMemory && !formOpen && !isAdmin && (
         <Link
-          className="mt-4 flex w-full items-center gap-2 border-t border-dashed border-[#D8DDD8] pt-4 text-sm font-medium text-[#5A6670]/72 transition hover:text-[#A8C8DC]"
+          className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#D9788F] px-4 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(217,120,143,0.24)] transition hover:bg-[#C9647D] active:bg-[#BA566F]"
           href="/settings"
         >
-          <Plus className="h-4 w-4" />
-          想添加回忆？先去设置页开启管理员模式 →
+          <Plus className="h-4 w-4" strokeWidth={1.75} />
+          开启管理员模式，添加回忆
         </Link>
       )}
 
@@ -1906,11 +1707,11 @@ function MemoryCard({
             exit={{ height: 0, opacity: 0 }}
             transition={spring}
           >
-            <div className="mt-4 space-y-3 border-t border-dashed border-[#D8DDD8] pt-4">
+            <div className="mt-4 space-y-3 border-t border-dashed border-[#E1E5DF] pt-4">
               <label className="block">
-                <span className="text-xs font-medium text-[#5A6670]/70">日期</span>
+                <span className="text-xs font-medium text-[#74808A]">日期</span>
                 <input
-                  className="mt-1.5 w-full rounded-[6px] border border-[#D8DDD8] bg-[#FAFBF7] px-3 py-2 text-sm text-[#5A6670] placeholder:text-[#5A6670]/72 outline-none transition focus:border-[#E8B8C2]"
+                  className="mt-1.5 min-h-11 w-full rounded-xl border border-[#E1E5DF] bg-white px-3 text-sm text-[#3F4B54] placeholder:text-[#8A959E] outline-none transition focus:border-[#DE8FA2]"
                   type="text"
                   value={date}
                   onChange={(event) => setDate(event.target.value)}
@@ -1921,21 +1722,21 @@ function MemoryCard({
                   disabled={!isAdmin}
                 />
                 {dateInvalid && (
-                  <span className="mt-1.5 block text-xs text-[#E8B8C2]">
+                  <span className="mt-1.5 block text-xs text-[#BA566F]">
                     请使用 2024.05.20 或 2024.5.20 格式
                   </span>
                 )}
               </label>
 
               <label className="block">
-                <span className="flex items-center justify-between gap-3 text-xs font-medium text-[#5A6670]/70">
+                <span className="flex items-center justify-between gap-3 text-xs font-medium text-[#74808A]">
                   一句话回忆
-                  <span className="font-normal text-[#5A6670]/72">
+                  <span className="font-normal text-[#8A959E]">
                     {text.length}/{memoryTextMaxLength}
                   </span>
                 </span>
                 <textarea
-                  className="mt-1.5 w-full resize-none rounded-[6px] border border-[#D8DDD8] bg-[#FAFBF7] px-3 py-2 text-sm leading-6 text-[#5A6670] placeholder:text-[#5A6670]/72 outline-none transition focus:border-[#E8B8C2]"
+                  className="mt-1.5 w-full resize-none rounded-xl border border-[#E1E5DF] bg-white px-3 py-2.5 text-sm leading-6 text-[#3F4B54] placeholder:text-[#8A959E] outline-none transition focus:border-[#DE8FA2]"
                   rows={3}
                   value={text}
                   onChange={(event) => setText(event.target.value)}
@@ -1946,7 +1747,7 @@ function MemoryCard({
               </label>
 
               <div>
-                <span className="text-xs font-medium text-[#5A6670]/70">照片</span>
+                <span className="text-xs font-medium text-[#74808A]">照片</span>
                 <input
                   ref={fileInputRef}
                   className="hidden"
@@ -1957,7 +1758,7 @@ function MemoryCard({
                   disabled={!isAdmin}
                 />
                 <button
-                  className="mt-1.5 flex w-full items-center justify-center gap-2 rounded-[6px] border border-dashed border-[#D8DDD8] bg-[#FAFBF7] px-3 py-3 text-sm text-[#5A6670]/70 transition hover:border-[#E8B8C2] hover:text-[#E8B8C2]"
+                  className="mt-1.5 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#E1E5DF] bg-white px-3 py-3 text-sm text-[#74808A] transition hover:border-[#DE8FA2] hover:text-[#B76A7B] disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={!isAdmin}
@@ -1968,7 +1769,7 @@ function MemoryCard({
                         {photoDrafts.slice(0, 8).map((photo, index) => (
                           <span
                             key={`${photo.previewUrl}-${index}`}
-                            className="relative aspect-square overflow-hidden rounded-[4px] bg-[#D6E8F0]"
+                            className="relative aspect-square overflow-hidden rounded-lg bg-[#F3F4EF]"
                           >
                             <LocalPrivacyImg
                               className="pixelated h-full w-full object-cover"
@@ -1978,30 +1779,30 @@ function MemoryCard({
                           </span>
                         ))}
                       </span>
-                      <span className="mt-2 block text-xs text-[#5A6670]/72">
+                      <span className="mt-2 block text-xs text-[#8A959E]">
                         已选择 {photoDrafts.length} 张
                       </span>
                       {isReadingPhoto && (
-                        <span className="absolute inset-0 grid place-items-center bg-[#FAFBF7]/72 text-xs text-[#5A6670]/70">
+                        <span className="absolute inset-0 grid place-items-center bg-white/72 text-xs text-[#74808A]">
                           读取中
                         </span>
                       )}
                     </span>
                   ) : (
                     <>
-                      <ImagePlus className="h-4 w-4" />
+                      <ImagePlus className="h-4 w-4" strokeWidth={1.75} />
                       选择本地图片，可多选
                     </>
                   )}
                 </button>
                 {photoError && (
-                  <span className="mt-1.5 block text-xs text-[#E8B8C2]">{photoError}</span>
+                  <span className="mt-1.5 block text-xs text-[#BA566F]">{photoError}</span>
                 )}
               </div>
 
-              <div className="sticky bottom-0 -mx-5 flex items-center gap-2 border-t border-[#D8DDD8]/70 bg-[#FAFBF7]/96 px-5 pb-1 pt-3 shadow-[0_-10px_18px_rgba(250,251,247,0.88)] backdrop-blur">
+              <div className="sticky bottom-0 -mx-5 flex items-center gap-2 border-t border-[#E1E5DF] bg-[#FAFBF7]/96 px-5 pb-1 pt-3 backdrop-blur lg:-mx-6 lg:px-6">
                 <button
-                  className="flex-1 rounded-[6px] bg-[#F5DCE0] px-3 py-2 text-sm font-medium text-[#E8B8C2] transition hover:bg-[#E8B8C2] hover:text-[#FAFBF7] disabled:cursor-not-allowed disabled:opacity-45"
+                  className="min-h-11 flex-1 rounded-xl bg-[#D9788F] px-3 text-sm font-semibold text-white transition hover:bg-[#C9647D] active:bg-[#BA566F] disabled:cursor-not-allowed disabled:border disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
                   type="button"
                   onClick={handleSave}
                   disabled={!canSave}
@@ -2009,7 +1810,7 @@ function MemoryCard({
                   {isSaving ? "保存中" : isEditing ? "保存修改" : "保存回忆"}
                 </button>
                 <button
-                  className="rounded-[6px] px-3 py-2 text-sm text-[#5A6670]/72 transition hover:bg-[#D8DDD8]/28 hover:text-[#5A6670]"
+                  className="min-h-11 rounded-xl px-4 text-sm font-medium text-[#74808A] transition hover:bg-[#F3F4EF]"
                   type="button"
                   disabled={isSaving}
                   onClick={() => {
@@ -2020,7 +1821,7 @@ function MemoryCard({
                   取消
                 </button>
               </div>
-              {saveError && <p className="text-xs text-[#E8B8C2]">{saveError}</p>}
+              {saveError && <p className="text-xs text-[#BA566F]">{saveError}</p>}
             </div>
           </motion.div>
         )}

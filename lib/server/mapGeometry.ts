@@ -3,6 +3,7 @@ import "server-only";
 import {
   chinaFeatures,
   dashLineFeature,
+  featureOfProvince,
   makePath,
   makeProjection,
   makeProjectionForFeature,
@@ -10,7 +11,7 @@ import {
   provinceIdOf,
 } from "@/lib/geo";
 import type { City } from "@/data/cities";
-import type { CityPoint, MapPath, ProvinceMapPath } from "@/lib/mapTypes";
+import type { CityPoint, MapPath, ProvinceMapBounds, ProvinceMapPath } from "@/lib/mapTypes";
 
 const round = (value: number) => Number(value.toFixed(3));
 
@@ -46,7 +47,11 @@ export function getProvinceMapData(
   provinceCities: City[],
   width = 1120,
   height = 760,
-): { paths: ProvinceMapPath[]; cityPoints: Record<string, CityPoint> } {
+): {
+  paths: ProvinceMapPath[];
+  cityPoints: Record<string, CityPoint>;
+  bounds: ProvinceMapBounds;
+} {
   const projection = makeProjectionForProvince(provinceId, width, height, 88);
   const path = makePath(projection);
 
@@ -67,5 +72,23 @@ export function getProvinceMapData(
     cityPoints[city.id] = [round(x), round(y)];
   }
 
-  return { paths, cityPoints };
+  const activeFeature = featureOfProvince(provinceId);
+  const rawBounds = activeFeature
+    ? path.bounds(activeFeature as never)
+    : [
+        [0, 0],
+        [width, height],
+      ];
+  const [[x0, y0], [x1, y1]] = rawBounds as [[number, number], [number, number]];
+
+  return {
+    paths,
+    cityPoints,
+    bounds: {
+      x: round(x0),
+      y: round(y0),
+      width: round(Math.max(1, x1 - x0)),
+      height: round(Math.max(1, y1 - y0)),
+    },
+  };
 }

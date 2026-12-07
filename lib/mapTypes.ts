@@ -13,6 +13,13 @@ export type ProvinceMapPath = {
 
 export type CityPoint = readonly [number, number];
 
+export type ProvinceMapBounds = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
 export type MapTransform = {
   scale: number;
   x: number;
