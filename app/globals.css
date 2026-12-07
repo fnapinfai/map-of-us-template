@@ -3,6 +3,21 @@
 :root {
   --background: #fafbf7;
   --foreground: #5a6670;
+
+  /* Mobile shell tokens */
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --mobile-tab-height: 60px;
+
+  /* Typography scale: micro label / caption / body / title */
+  --type-micro: 0.75rem;
+  --type-caption: 0.8125rem;
+  --type-body: 0.875rem;
+  --type-title: 1.75rem;
+
+  /* Readability floor: body solid, secondary >= /78, auxiliary >= /72, micro >= /64 */
+  --text-secondary: rgb(90 102 112 / 0.78);
+  --text-auxiliary: rgb(90 102 112 / 0.72);
+  --text-micro: rgb(90 102 112 / 0.64);
 }
 
 @theme {
@@ -32,6 +47,14 @@ button {
   cursor: pointer;
 }
 
+.tap-feedback {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tap-feedback:active {
+  transform: scale(0.98);
+}
+
 .pixelated {
   image-rendering: crisp-edges;
   image-rendering: pixelated;
@@ -43,7 +66,7 @@ button {
 }
 
 .province-memory-card {
-  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  bottom: calc(var(--mobile-tab-height) + 0.75rem + var(--safe-bottom));
   left: 0.75rem;
   position: fixed;
   right: 0.75rem;
@@ -836,4 +859,15 @@ button {
   box-shadow:
     0 3px 10px rgb(90 102 112 / 0.14),
     0 0 0 3px rgb(245 220 224 / 0.72);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
 }

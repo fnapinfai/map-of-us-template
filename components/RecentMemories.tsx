@@ -5,9 +5,11 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Heart } from "lucide-react";
 import { cities } from "@/data/cities";
 import {
-  memoryStoreUpdatedEvent,
-  type LocalMemoryStore,
-} from "@/data/progress";
+  getMemoriesState,
+  loadMemories,
+  subscribeMemories,
+} from "@/lib/client/memoriesStore";
+import type { LocalMemoryStore } from "@/data/progress";
 import { memories, type Memory } from "@/data/memories";
 import { LocalPrivacyImage, LocalPrivacyImg } from "@/components/LocalPrivacyImage";
 
@@ -61,36 +63,20 @@ export default function RecentMemories() {
 
   useEffect(() => {
     let cancelled = false;
-    const handleMemoryUpdate = (event: Event) => {
-      const detail = (event as CustomEvent<LocalMemoryStore>).detail;
-      if (detail) {
-        setRandomMemories(pickRandomMemories(collectMemories(detail)));
-      }
+
+    const applyMemories = (localMemories: LocalMemoryStore) => {
+      setRandomMemories(pickRandomMemories(collectMemories(localMemories)));
     };
 
-    async function loadLocalMemories() {
-      const response = await fetch("/api/memories", { cache: "no-store" }).catch(() => null);
-      if (!response?.ok) {
-        if (!cancelled) setRandomMemories(pickRandomMemories(collectMemories({})));
-        return;
-      }
+    void loadMemories().then((memories) => {
+      if (!cancelled && memories) applyMemories(memories);
+    });
 
-      const data = (await response.json().catch(() => null)) as
-        | { memories?: LocalMemoryStore }
-        | null;
-
-      if (cancelled) return;
-
-      const nextLocalMemories = data?.memories ?? {};
-      setRandomMemories(pickRandomMemories(collectMemories(nextLocalMemories)));
-    }
-
-    window.addEventListener(memoryStoreUpdatedEvent, handleMemoryUpdate);
-    loadLocalMemories();
+    const unsubscribe = subscribeMemories(() => applyMemories(getMemoriesState().memories));
 
     return () => {
       cancelled = true;
-      window.removeEventListener(memoryStoreUpdatedEvent, handleMemoryUpdate);
+      unsubscribe();
     };
   }, []);
 
@@ -108,7 +94,7 @@ export default function RecentMemories() {
       <div className="flex items-end justify-between gap-3">
         <div>
           <p className="text-sm font-semibold text-[#5A6670]">随机记忆</p>
-          <p className="mt-0.5 text-xs text-[#5A6670]/50">随机推荐三段，点一下回到那座城</p>
+          <p className="mt-0.5 text-xs text-[#5A6670]/72">随机推荐三段，点一下回到那座城</p>
         </div>
         <Heart className="h-4 w-4 fill-[#F5DCE0] text-[#E8B8C2]" />
       </div>
@@ -127,7 +113,7 @@ export default function RecentMemories() {
                 <div className="min-w-0">
                   <p className="truncate text-[13px] font-semibold text-[#5A6670]">
                     {memory.city}
-                    <span className="ml-1.5 text-xs font-normal text-[#5A6670]/48">
+                    <span className="ml-1.5 text-xs font-normal text-[#5A6670]/72">
                       {memory.date}
                     </span>
                   </p>
@@ -139,7 +125,7 @@ export default function RecentMemories() {
             </Link>
           ))
         ) : (
-          <div className="rounded-[8px] border border-dashed border-[#D8DDD8] bg-[#FAFBF7]/52 px-4 py-5 text-sm leading-6 text-[#5A6670]/58">
+          <div className="rounded-[8px] border border-dashed border-[#D8DDD8] bg-[#FAFBF7]/52 px-4 py-5 text-sm leading-6 text-[#5A6670]/72">
             还没有回忆。先在地图上点一座城市，写下第一段，它就会出现在随机推荐里。
           </div>
         )}

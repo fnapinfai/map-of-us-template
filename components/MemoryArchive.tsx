@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ChevronRight,
   Heart,
+  Lock,
   MapPin,
+  RotateCcw,
   Star,
 } from "lucide-react";
 import { cities } from "@/data/cities";
@@ -15,10 +17,7 @@ import {
   sortMemoriesByTime,
   type Memory,
 } from "@/data/memories";
-import {
-  memoryStoreUpdatedEvent,
-  type LocalMemoryStore,
-} from "@/data/progress";
+import { loadMemories, useMemories } from "@/lib/client/memoriesStore";
 import { LocalPrivacyImage, LocalPrivacyImg } from "@/components/LocalPrivacyImage";
 
 type ArchiveView = "city" | "timeline";
@@ -71,7 +70,7 @@ function MemoryCard({ item, compact = false }: Readonly<{ item: MemoryItem; comp
         <div className="min-w-0 py-1">
           <div className="flex items-baseline gap-2">
             <h3 className="truncate text-lg font-semibold text-[#5A6670]">{memory.city}</h3>
-            <span className="shrink-0 text-sm text-[#5A6670]/46">{memory.date}</span>
+            <span className="shrink-0 text-sm text-[#5A6670]/72">{memory.date}</span>
           </div>
           <p className="mt-2 line-clamp-3 text-sm leading-6 text-[#5A6670]/70">{memory.text}</p>
           <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-[#A8C8DC]">
@@ -85,36 +84,9 @@ function MemoryCard({ item, compact = false }: Readonly<{ item: MemoryItem; comp
 }
 
 export default function MemoryArchive() {
-  const [localMemories, setLocalMemories] = useState<LocalMemoryStore>({});
+  const { status, memories: localMemories, error } = useMemories();
   const [view, setView] = useState<ArchiveView>("city");
   const [expandedCities, setExpandedCities] = useState<Set<string>>(new Set());
-
-  useEffect(() => {
-    let cancelled = false;
-    const handleMemoryUpdate = (event: Event) => {
-      const detail = (event as CustomEvent<LocalMemoryStore>).detail;
-      if (detail) setLocalMemories(detail);
-    };
-
-    async function loadLocalMemories() {
-      const response = await fetch("/api/memories", { cache: "no-store" }).catch(() => null);
-      if (!response?.ok) return;
-
-      const data = (await response.json().catch(() => null)) as
-        | { memories?: LocalMemoryStore }
-        | null;
-
-      if (!cancelled && data?.memories) setLocalMemories(data.memories);
-    }
-
-    window.addEventListener(memoryStoreUpdatedEvent, handleMemoryUpdate);
-    loadLocalMemories();
-
-    return () => {
-      cancelled = true;
-      window.removeEventListener(memoryStoreUpdatedEvent, handleMemoryUpdate);
-    };
-  }, []);
 
   const memoryItems = useMemo<MemoryItem[]>(() => {
     const localItems = Object.values(localMemories).flat();
@@ -176,23 +148,23 @@ export default function MemoryArchive() {
                 <Star className="h-8 w-8 fill-[#F5DCE0] text-[#E8B8C2]" />
                 <h1 className="text-[34px] font-semibold leading-tight text-[#5A6670]">回忆记录</h1>
               </div>
-              <p className="mt-2 text-sm font-medium text-[#5A6670]/58">
+              <p className="mt-2 text-sm font-medium text-[#5A6670]/72">
                 {view === "city" ? "按地点整理我们的足迹" : "按时间从新到旧排列"}
               </p>
             </div>
 
             <div className="flex items-center gap-3">
-              <div className="rounded-[8px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/72 px-4 py-2 text-sm font-semibold text-[#5A6670]/62 shadow-[0_8px_24px_rgba(90,102,112,0.08)] backdrop-blur">
+              <div className="rounded-[8px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/72 px-4 py-2 text-sm font-semibold text-[#5A6670]/72 shadow-[0_8px_24px_rgba(90,102,112,0.08)] backdrop-blur">
                 {memoryItems.length} 条 · {cityCount} 个地点
               </div>
               <div className="flex rounded-[8px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/72 p-1 shadow-[0_8px_24px_rgba(90,102,112,0.08)] backdrop-blur">
                 {(["city", "timeline"] as const).map((mode) => (
                   <button
                     key={mode}
-                    className={`rounded-[7px] px-4 py-2 text-sm font-semibold transition ${
+                    className={`min-h-11 rounded-[7px] px-4 py-2 text-sm font-semibold transition ${
                       view === mode
                         ? "bg-[#F5DCE0] text-[#E8B8C2]"
-                        : "text-[#5A6670]/58 hover:bg-[#D6E8F0]/32"
+                        : "text-[#5A6670]/72 hover:bg-[#D6E8F0]/32"
                     }`}
                     type="button"
                     onClick={() => setView(mode)}
@@ -204,14 +176,66 @@ export default function MemoryArchive() {
             </div>
           </header>
 
-          {memoryItems.length === 0 ? (
+          {memoryItems.length === 0 && status === "loading" ? (
+            <div className="mt-10 grid gap-4 xl:grid-cols-3" aria-label="正在加载回忆">
+              {Array.from({ length: 3 }).map((_, index) => (
+                <div
+                  key={index}
+                  className="animate-pulse rounded-[8px] border border-[#D8DDD8]/60 bg-[#FAFBF7]/70 p-3"
+                >
+                  <div className="grid grid-cols-[92px_1fr] gap-3">
+                    <div className="aspect-square rounded-[6px] bg-[#D8DDD8]/50" />
+                    <div className="space-y-3 py-1">
+                      <div className="h-4 w-2/3 rounded bg-[#D8DDD8]/55" />
+                      <div className="h-3 w-full rounded bg-[#D8DDD8]/40" />
+                      <div className="h-3 w-5/6 rounded bg-[#D8DDD8]/40" />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : memoryItems.length === 0 && status === "unauthorized" ? (
+            <div className="mt-12 grid min-h-[420px] place-items-center rounded-[8px] border border-dashed border-[#D8DDD8] bg-[#FAFBF7]/58 px-6 py-14 text-center shadow-[0_14px_34px_rgba(90,102,112,0.045)] backdrop-blur">
+              <div className="max-w-[430px]">
+                <div className="mx-auto grid h-16 w-16 place-items-center rounded-[8px] border border-[#D6E8F0] bg-[#D6E8F0]/42">
+                  <Lock className="h-8 w-8 text-[#A8C8DC]" />
+                </div>
+                <h2 className="mt-5 text-2xl font-semibold text-[#5A6670]">登录后查看回忆</h2>
+                <p className="mt-3 text-sm leading-7 text-[#5A6670]/72">
+                  用 4 位进入密码登录后，这里会按城市和时间整理你们的记录。
+                </p>
+                <Link
+                  className="tap-feedback mt-6 inline-flex min-h-11 items-center gap-2 rounded-[8px] border border-[#A8C8DC] bg-[#FAFBF7]/78 px-5 py-3 text-sm font-semibold text-[#A8C8DC]"
+                  href="/"
+                >
+                  <Lock className="h-4 w-4" />
+                  回到密码页
+                </Link>
+              </div>
+            </div>
+          ) : memoryItems.length === 0 && status === "error" ? (
+            <div className="mt-12 grid min-h-[420px] place-items-center rounded-[8px] border border-dashed border-[#D8DDD8] bg-[#FAFBF7]/58 px-6 py-14 text-center">
+              <div className="max-w-[430px]">
+                <h2 className="text-2xl font-semibold text-[#5A6670]">回忆暂时没有加载出来</h2>
+                <p className="mt-3 text-sm leading-7 text-[#5A6670]/72">{error ?? "请稍后再试。"}</p>
+                <button
+                  className="tap-feedback mt-6 inline-flex min-h-11 items-center gap-2 rounded-[8px] border border-[#A8C8DC] bg-[#FAFBF7]/78 px-5 py-3 text-sm font-semibold text-[#A8C8DC]"
+                  type="button"
+                  onClick={() => void loadMemories(true)}
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  重新加载
+                </button>
+              </div>
+            </div>
+          ) : memoryItems.length === 0 ? (
             <div className="mt-12 grid min-h-[420px] place-items-center rounded-[8px] border border-dashed border-[#D8DDD8] bg-[#FAFBF7]/58 px-6 py-14 text-center shadow-[0_14px_34px_rgba(90,102,112,0.045)] backdrop-blur">
               <div className="max-w-[430px]">
                 <div className="mx-auto grid h-16 w-16 place-items-center rounded-[8px] border border-[#F5DCE0] bg-[#F5DCE0]/42">
                   <Heart className="h-8 w-8 fill-[#F5DCE0] text-[#E8B8C2]" />
                 </div>
                 <h2 className="mt-5 text-2xl font-semibold text-[#5A6670]">还没有回忆记录</h2>
-                <p className="mt-3 text-sm leading-7 text-[#5A6670]/60">
+                <p className="mt-3 text-sm leading-7 text-[#5A6670]/72">
                   回到地图，点开一座城市，添加日期、照片和一句话回忆。保存后这里会自动按城市和时间整理。
                 </p>
                 <Link
@@ -235,13 +259,13 @@ export default function MemoryArchive() {
                       <div className="flex items-baseline gap-3">
                         <MapPin className="h-5 w-5 fill-[#E8B8C2] text-[#E8B8C2]" />
                         <h2 className="text-2xl font-semibold text-[#5A6670]">{group.cityName}</h2>
-                        <span className="text-sm text-[#5A6670]/48">
+                        <span className="text-sm text-[#5A6670]/72">
                           共 {group.memories.length} 条回忆
                         </span>
                       </div>
                       {group.memories.length > 3 && (
                         <button
-                          className="flex items-center gap-1 text-sm font-semibold text-[#5A6670]/58 transition hover:text-[#E8B8C2]"
+                          className="flex items-center gap-1 text-sm font-semibold text-[#5A6670]/72 transition hover:text-[#E8B8C2]"
                           type="button"
                           onClick={() => toggleCity(group.cityId)}
                         >

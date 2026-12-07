@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { Minus, Plus, RotateCcw } from "lucide-react";
@@ -12,12 +12,8 @@ import {
   makeProjectionForFeature,
   provinceIdOf,
 } from "@/lib/geo";
-import {
-  getLitCityIds,
-  getLitProvinceIds,
-  memoryStoreUpdatedEvent,
-  type LocalMemoryStore,
-} from "@/data/progress";
+import { getLitCityIds, getLitProvinceIds } from "@/data/progress";
+import { useMemories } from "@/lib/client/memoriesStore";
 import { provinces } from "@/data/provinces";
 
 interface ChinaMapProps {
@@ -53,17 +49,20 @@ type DragState = {
 
 // The South China Sea ten-dash line, drawn as a small standalone inset box so it
 // is always visible and never overlapped by floating cards on the main map.
-export function SouthChinaSeaInset() {
+export function SouthChinaSeaInset({
+  width = 116,
+  height = 162,
+}: Readonly<{ width?: number; height?: number }> = {}) {
   const inset = useMemo(() => {
     if (!dashLineFeature) return null;
 
-    const insetWidth = 116;
-    const insetHeight = 162;
+    const insetWidth = width;
+    const insetHeight = height;
     const projection = makeProjectionForFeature(dashLineFeature, insetWidth, insetHeight, 12);
     const path = makePath(projection);
 
     return { width: insetWidth, height: insetHeight, d: path(dashLineFeature as never) ?? "" };
-  }, []);
+  }, [height, width]);
 
   if (!inset || !inset.d) return null;
 
@@ -102,40 +101,13 @@ export function SouthChinaSeaInset() {
 
 export default function ChinaMap({ width = 1100, height = 860, className }: ChinaMapProps) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [localMemories, setLocalMemories] = useState<LocalMemoryStore>({});
+  const { memories: localMemories } = useMemories();
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<Pan>({ x: 0, y: 0 });
   const dragStateRef = useRef<DragState | null>(null);
   const dragMovedRef = useRef(false);
   const suppressClickRef = useRef(false);
   const router = useRouter();
-
-  useEffect(() => {
-    let cancelled = false;
-    const handleMemoryUpdate = (event: Event) => {
-      const detail = (event as CustomEvent<LocalMemoryStore>).detail;
-      if (detail) setLocalMemories(detail);
-    };
-
-    async function loadLocalMemories() {
-      const response = await fetch("/api/memories", { cache: "no-store" }).catch(() => null);
-      if (!response?.ok) return;
-
-      const data = (await response.json().catch(() => null)) as
-        | { memories?: LocalMemoryStore }
-        | null;
-
-      if (!cancelled && data?.memories) setLocalMemories(data.memories);
-    }
-
-    window.addEventListener(memoryStoreUpdatedEvent, handleMemoryUpdate);
-    loadLocalMemories();
-
-    return () => {
-      cancelled = true;
-      window.removeEventListener(memoryStoreUpdatedEvent, handleMemoryUpdate);
-    };
-  }, []);
 
   const litProvinceIds = useMemo(
     () => getLitProvinceIds(getLitCityIds(localMemories)),
@@ -237,7 +209,7 @@ export default function ChinaMap({ width = 1100, height = 860, className }: Chin
     >
       <div className="absolute left-3 top-1/2 z-20 flex -translate-y-1/2 flex-col items-center gap-2 rounded-full border border-[#D8DDD8]/85 bg-[#FAFBF7]/82 px-2 py-3 shadow-[0_12px_28px_rgba(90,102,112,0.1)] backdrop-blur sm:left-4">
         <button
-          className="grid h-9 w-9 place-items-center rounded-full text-[#5A6670] transition hover:bg-[#D6E8F0]/42 disabled:opacity-35"
+          className="grid h-11 w-11 place-items-center rounded-full text-[#5A6670] transition hover:bg-[#D6E8F0]/42 disabled:opacity-35"
           type="button"
           onClick={() => setClampedZoom(zoom + 0.15)}
           disabled={zoom >= maxZoom}
@@ -257,12 +229,12 @@ export default function ChinaMap({ width = 1100, height = 860, className }: Chin
             aria-label="拖动缩放中国地图"
             style={{ "--zoom-progress": `${zoomProgress}%` } as CSSProperties}
           />
-          <span className="text-[10px] font-semibold leading-none text-[#5A6670]/58">
+          <span className="text-[10px] font-semibold leading-none text-[#5A6670]/72">
             {Math.round(zoom * 100)}%
           </span>
         </div>
         <button
-          className="grid h-9 w-9 place-items-center rounded-full text-[#5A6670] transition hover:bg-[#F5DCE0]/55 disabled:opacity-35"
+          className="grid h-11 w-11 place-items-center rounded-full text-[#5A6670] transition hover:bg-[#F5DCE0]/55 disabled:opacity-35"
           type="button"
           onClick={() => setClampedZoom(zoom - 0.15)}
           disabled={zoom <= minZoom}
@@ -271,7 +243,7 @@ export default function ChinaMap({ width = 1100, height = 860, className }: Chin
           <Minus className="h-4 w-4" />
         </button>
         <button
-          className="grid h-9 w-9 place-items-center rounded-full text-[#5A6670] transition hover:bg-[#D4E8D0]/48 disabled:opacity-35"
+          className="grid h-11 w-11 place-items-center rounded-full text-[#5A6670] transition hover:bg-[#D4E8D0]/48 disabled:opacity-35"
           type="button"
           onClick={() => {
             setZoom(1);
@@ -412,7 +384,7 @@ export default function ChinaMap({ width = 1100, height = 860, className }: Chin
           >
             <span className="mr-2 inline-block h-2 w-2 rounded-sm bg-[#E8B8C2]" />
             {hoveredPath.province.name}
-            <span className="ml-2 text-[#5A6670]/60">{hoveredPath.province.nameEn}</span>
+            <span className="ml-2 text-[#5A6670]/72">{hoveredPath.province.nameEn}</span>
           </motion.div>
         )}
       </motion.div>

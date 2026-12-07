@@ -8,9 +8,8 @@ import { cities } from "@/data/cities";
 import {
   getLitCityIds,
   getLitProvinceIds,
-  memoryStoreUpdatedEvent,
-  type LocalMemoryStore,
 } from "@/data/progress";
+import { useMemories } from "@/lib/client/memoriesStore";
 import { TOTAL_PROVINCES } from "@/data/provinces";
 import {
   appSettingsUpdatedEvent,
@@ -318,8 +317,8 @@ function WeatherCard() {
     <div className="mb-4 rounded-[8px] border border-[#D8DDD8]/70 bg-[#FAFBF7]/66 p-3 text-[#5A6670] shadow-[0_10px_24px_rgba(90,102,112,0.05)] backdrop-blur">
       <div className="mb-2 flex items-center justify-between gap-3 px-1">
         <div>
-          <p className="text-xs font-semibold text-[#5A6670]/58">沿途天气</p>
-          <p className="text-[11px] text-[#5A6670]/42">
+          <p className="text-xs font-semibold text-[#5A6670]/72">沿途天气</p>
+          <p className="text-[11px] text-[#5A6670]/72">
             {updatedAt ? `${formatClock(updatedAt)} 更新` : "正在匹配"}
           </p>
         </div>
@@ -344,7 +343,7 @@ function WeatherCard() {
               <WeatherPixelIcon kind={item.kind} className="mx-auto mt-1 h-10 w-10" />
               <div className="mt-1 flex items-end justify-center gap-0.5 leading-none">
                 <span className="text-lg font-semibold text-[#5A6670]">{item.temp}</span>
-                <span className="pb-0.5 text-xs font-semibold text-[#5A6670]/52">°</span>
+                <span className="pb-0.5 text-xs font-semibold text-[#5A6670]/72">°</span>
               </div>
               <p className="mt-1 truncate text-[11px] font-semibold text-[#A8C8DC]">{item.label}</p>
             </div>
@@ -373,7 +372,7 @@ function DateTimeCard() {
     <div className="mb-4 rounded-[8px] border border-[#D8DDD8]/70 bg-[#FAFBF7]/62 px-4 py-3 text-[#5A6670] shadow-[0_10px_24px_rgba(90,102,112,0.05)]">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <p className="text-[11px] font-semibold leading-none text-[#5A6670]/54">今天</p>
+          <p className="text-[11px] font-semibold leading-none text-[#5A6670]/72">今天</p>
           <p className="mt-1 text-2xl font-semibold leading-none text-[#A8C8DC]">
             {now ? formatClock(now) : "--:--"}
           </p>
@@ -399,15 +398,15 @@ function TogetherDaysCard() {
     <div className="mt-3 rounded-[8px] border border-[#D8DDD8]/70 bg-[#FAFBF7]/62 px-4 py-3 text-[#5A6670] shadow-[0_10px_24px_rgba(90,102,112,0.05)]">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold text-[#5A6670]/58">纪念日</p>
+          <p className="text-xs font-semibold text-[#5A6670]/72">纪念日</p>
           <p className="mt-1 text-sm font-semibold text-[#5A6670]">{label}</p>
         </div>
         <div className="flex items-end gap-1.5">
           <span className="text-2xl font-semibold leading-none text-[#E8B8C2]">{days}</span>
-          <span className="pb-0.5 text-sm font-semibold text-[#5A6670]/56">天</span>
+          <span className="pb-0.5 text-sm font-semibold text-[#5A6670]/72">天</span>
         </div>
       </div>
-      <p className="mt-1 truncate text-xs text-[#5A6670]/45">从 {startDate} 开始</p>
+      <p className="mt-1 truncate text-xs text-[#5A6670]/72">从 {startDate} 开始</p>
     </div>
   );
 }
@@ -427,10 +426,10 @@ function AlbumProgressCard() {
           </span>
           <span className="min-w-0">
             <span className="block truncate text-sm font-semibold">回忆相册</span>
-            <span className="mt-0.5 block truncate text-xs text-[#5A6670]/48">看全部照片</span>
+            <span className="mt-0.5 block truncate text-xs text-[#5A6670]/72">看全部照片</span>
           </span>
         </span>
-        <span className="text-lg leading-none text-[#5A6670]/34 transition group-hover:translate-x-0.5 group-hover:text-[#E8B8C2]">
+        <span className="text-lg leading-none text-[#5A6670]/72 transition group-hover:translate-x-0.5 group-hover:text-[#E8B8C2]">
           →
         </span>
       </Link>
@@ -439,7 +438,7 @@ function AlbumProgressCard() {
         <div className="mb-3 flex items-center justify-between gap-4">
           <div>
             <p className="text-sm font-semibold text-[#5A6670]">我们的进度</p>
-            <p className="mt-0.5 text-xs text-[#5A6670]/52">Map of Us</p>
+            <p className="mt-0.5 text-xs text-[#5A6670]/72">Map of Us</p>
           </div>
           <Heart className="h-5 w-5 fill-[#F5DCE0] text-[#E8B8C2]" />
         </div>
@@ -450,7 +449,7 @@ function AlbumProgressCard() {
               <div className="text-sm text-[#5A6670]/68">已点亮省份</div>
               <div className="text-sm font-semibold text-[#5A6670]">
                 <span className="text-xl text-[#E8B8C2]">{progress.provinceCount}</span>
-                <span className="ml-1 text-[#5A6670]/46">/ {TOTAL_PROVINCES}</span>
+                <span className="ml-1 text-[#5A6670]/72">/ {TOTAL_PROVINCES}</span>
               </div>
             </div>
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#D8DDD8]/48">
@@ -466,7 +465,7 @@ function AlbumProgressCard() {
               <div className="text-sm text-[#5A6670]/68">已留下回忆地点</div>
               <div className="text-sm font-semibold text-[#5A6670]">
                 <span className="text-xl text-[#A8C8DC]">{progress.cityCount}</span>
-                <span className="ml-1 text-[#5A6670]/46">/ {cities.length}</span>
+                <span className="ml-1 text-[#5A6670]/72">/ {cities.length}</span>
               </div>
             </div>
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#D8DDD8]/48">
@@ -485,7 +484,7 @@ function AlbumProgressCard() {
               </div>
               <div className="text-sm font-semibold text-[#5A6670]">
                 <span className="text-xl text-[#8CB08A]">{progress.hikeCount}</span>
-                <span className="ml-1 text-[#5A6670]/46">/ {progress.hikeTotal}</span>
+                <span className="ml-1 text-[#5A6670]/72">/ {progress.hikeTotal}</span>
               </div>
             </div>
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#D8DDD8]/48">
@@ -499,7 +498,7 @@ function AlbumProgressCard() {
 
         <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#D8DDD8]/54 pt-3">
           <Link
-            className="text-xs font-semibold text-[#5A6670]/54 transition hover:text-[#A8C8DC]"
+            className="text-xs font-semibold text-[#5A6670]/72 transition hover:text-[#A8C8DC]"
             href="/memories"
           >
             全部回忆 →
@@ -560,34 +559,7 @@ function CoupleLogo() {
 }
 
 function useProgress() {
-  const [localMemories, setLocalMemories] = useState<LocalMemoryStore>({});
-
-  useEffect(() => {
-    let cancelled = false;
-    const handleMemoryUpdate = (event: Event) => {
-      const detail = (event as CustomEvent<LocalMemoryStore>).detail;
-      if (detail) setLocalMemories(detail);
-    };
-
-    async function loadLocalMemories() {
-      const response = await fetch("/api/memories", { cache: "no-store" }).catch(() => null);
-      if (!response?.ok) return;
-
-      const data = (await response.json().catch(() => null)) as
-        | { memories?: LocalMemoryStore }
-        | null;
-
-      if (!cancelled && data?.memories) setLocalMemories(data.memories);
-    }
-
-    window.addEventListener(memoryStoreUpdatedEvent, handleMemoryUpdate);
-    loadLocalMemories();
-
-    return () => {
-      cancelled = true;
-      window.removeEventListener(memoryStoreUpdatedEvent, handleMemoryUpdate);
-    };
-  }, []);
+  const { memories: localMemories } = useMemories();
 
   return useMemo(() => {
     const litCityIds = getLitCityIds(localMemories);
@@ -650,34 +622,7 @@ export function ProvinceProgressBadge({
   provinceId: string;
   total: number;
 }>) {
-  const [localMemories, setLocalMemories] = useState<LocalMemoryStore>({});
-
-  useEffect(() => {
-    let cancelled = false;
-    const handleMemoryUpdate = (event: Event) => {
-      const detail = (event as CustomEvent<LocalMemoryStore>).detail;
-      if (detail) setLocalMemories(detail);
-    };
-
-    async function loadLocalMemories() {
-      const response = await fetch("/api/memories", { cache: "no-store" }).catch(() => null);
-      if (!response?.ok) return;
-
-      const data = (await response.json().catch(() => null)) as
-        | { memories?: LocalMemoryStore }
-        | null;
-
-      if (!cancelled && data?.memories) setLocalMemories(data.memories);
-    }
-
-    window.addEventListener(memoryStoreUpdatedEvent, handleMemoryUpdate);
-    loadLocalMemories();
-
-    return () => {
-      cancelled = true;
-      window.removeEventListener(memoryStoreUpdatedEvent, handleMemoryUpdate);
-    };
-  }, []);
+  const { memories: localMemories } = useMemories();
 
   const count = useMemo(() => {
     const litCityIds = getLitCityIds(localMemories);

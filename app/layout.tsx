@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import MobileTabBar from "@/components/MobileTabBar";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -17,6 +18,13 @@ export const metadata: Metadata = {
   description: "A private map for memories we made together.",
 };
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#FAFBF7",
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -27,7 +35,10 @@ export default function RootLayout({
       lang="zh-CN"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        <MobileTabBar />
+      </body>
     </html>
   );
 }

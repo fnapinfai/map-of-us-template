@@ -56,7 +56,7 @@ function PixelSparkle({ className }: Readonly<{ className: string }>) {
 
 function Legend() {
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col items-end gap-5 sm:items-start">
       <div className="w-fit rounded-[8px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/70 px-5 py-4 text-sm text-[#5A6670]/78 shadow-[0_10px_28px_rgba(90,102,112,0.08)] backdrop-blur">
         <div className="flex items-center gap-3">
           <span className="h-4 w-4 rounded-[2px] border border-[#E8B8C2] bg-[#F5DCE0] shadow-[0_0_10px_rgba(232,184,194,0.42)]" />
@@ -89,28 +89,35 @@ export default function MapPage() {
 
       <div className="relative z-10 flex h-full">
         <section className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden px-6 py-7 sm:px-9">
-          <header className="flex items-start justify-between gap-5">
-            <div className="flex items-start gap-4">
+          <header className="flex items-start justify-between gap-3 sm:gap-5">
+            <div className="flex min-w-0 items-start gap-3 sm:gap-4">
               <BrandMark />
-              <div>
-                <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.01em] text-[#5A6670]">
+              <div className="min-w-0">
+                <h1 className="whitespace-nowrap text-[26px] font-semibold leading-tight tracking-[-0.01em] text-[#5A6670] sm:text-[28px]">
                   Map of Us
                 </h1>
-                <p className="mt-1 text-base font-medium text-[#5A6670]/62">我们的地图</p>
+                <p className="mt-1 text-sm font-medium text-[#5A6670]/72 sm:text-base">我们的地图</p>
               </div>
               <ProgressBadge />
             </div>
-            <BackToLoginButton />
+            <div className="hidden lg:block">
+              <BackToLoginButton />
+            </div>
           </header>
 
-          <div className="flex min-h-0 flex-1 items-center justify-center pb-28 pt-0 sm:pb-20 lg:pb-6">
+          <div className="flex min-h-0 flex-1 items-center justify-center pb-[calc(var(--mobile-tab-height)_+_var(--safe-bottom)_+_2rem)] pt-0 sm:pb-20 lg:pb-6">
             <ChinaMap className="w-[min(100%,1100px)] max-w-[1100px]" width={1100} height={860} />
           </div>
 
           <RandomPhotoCard />
 
-          <div className="absolute bottom-7 left-6 flex flex-col gap-4 sm:left-9">
-            <SouthChinaSeaInset />
+          <div className="absolute bottom-[calc(var(--mobile-tab-height)_+_var(--safe-bottom)_+_0.75rem)] left-auto right-6 flex flex-col items-end gap-4 sm:left-9 sm:right-auto sm:items-start lg:bottom-7">
+            <div className="sm:hidden">
+              <SouthChinaSeaInset width={84} height={118} />
+            </div>
+            <div className="hidden sm:block">
+              <SouthChinaSeaInset />
+            </div>
             <Legend />
           </div>
         </section>

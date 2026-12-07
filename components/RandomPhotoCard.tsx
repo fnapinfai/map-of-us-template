@@ -6,9 +6,11 @@ import { Camera, MapPin, RefreshCw } from "lucide-react";
 import { cities } from "@/data/cities";
 import { memories, type Memory } from "@/data/memories";
 import {
-  memoryStoreUpdatedEvent,
-  type LocalMemoryStore,
-} from "@/data/progress";
+  getMemoriesState,
+  loadMemories,
+  subscribeMemories,
+} from "@/lib/client/memoriesStore";
+import type { LocalMemoryStore } from "@/data/progress";
 import { LocalPrivacyImage, LocalPrivacyImg } from "@/components/LocalPrivacyImage";
 
 interface RandomPhoto {
@@ -76,31 +78,15 @@ export default function RandomPhotoCard() {
       setPhoto(nextPhotos.length > 0 ? nextPhotos[Math.floor(Math.random() * nextPhotos.length)] : null);
     };
 
-    const handleMemoryUpdate = (event: Event) => {
-      const detail = (event as CustomEvent<LocalMemoryStore>).detail;
-      if (detail) applyMemories(detail);
-    };
+    void loadMemories().then((memories) => {
+      if (!cancelled && memories) applyMemories(memories);
+    });
 
-    async function loadLocalMemories() {
-      const response = await fetch("/api/memories", { cache: "no-store" }).catch(() => null);
-      if (!response?.ok) {
-        if (!cancelled) applyMemories({});
-        return;
-      }
-
-      const data = (await response.json().catch(() => null)) as
-        | { memories?: LocalMemoryStore }
-        | null;
-
-      if (!cancelled) applyMemories(data?.memories ?? {});
-    }
-
-    window.addEventListener(memoryStoreUpdatedEvent, handleMemoryUpdate);
-    loadLocalMemories();
+    const unsubscribe = subscribeMemories(() => applyMemories(getMemoriesState().memories));
 
     return () => {
       cancelled = true;
-      window.removeEventListener(memoryStoreUpdatedEvent, handleMemoryUpdate);
+      unsubscribe();
     };
   }, []);
 
@@ -128,7 +114,7 @@ export default function RandomPhotoCard() {
             </span>
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-[#5A6670]">随机相框</p>
-              <p className="truncate text-xs font-medium text-[#5A6670]/48">点照片回到那座城</p>
+              <p className="truncate text-xs font-medium text-[#5A6670]/72">点照片回到那座城</p>
             </div>
           </div>
           <button
@@ -159,9 +145,9 @@ export default function RandomPhotoCard() {
               <div className="min-w-0">
                 <p className="truncate text-[13px] font-semibold leading-5 text-[#5A6670]">
                   {photo.city}
-                  <span className="ml-1.5 text-xs font-normal text-[#5A6670]/48">{photo.date}</span>
+                  <span className="ml-1.5 text-xs font-normal text-[#5A6670]/72">{photo.date}</span>
                 </p>
-                <p className="mt-0.5 line-clamp-1 text-xs leading-5 text-[#5A6670]/58">{photo.text}</p>
+                <p className="mt-0.5 line-clamp-1 text-xs leading-5 text-[#5A6670]/72">{photo.text}</p>
               </div>
             </div>
           </Link>
@@ -171,7 +157,7 @@ export default function RandomPhotoCard() {
               <div>
                 <Camera className="mx-auto h-7 w-7 text-[#E8B8C2]" />
                 <p className="mt-2 text-sm font-semibold text-[#5A6670]">相框在等照片</p>
-                <p className="mt-1 text-xs leading-5 text-[#5A6670]/52">点一座城市写回忆后，这里会随机展示。</p>
+                <p className="mt-1 text-xs leading-5 text-[#5A6670]/72">点一座城市写回忆后，这里会随机展示。</p>
               </div>
             </div>
           </div>

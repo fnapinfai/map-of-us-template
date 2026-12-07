@@ -20,7 +20,8 @@ import { chinaFeatures, makePath, makeProjectionForProvince, provinceIdOf } from
 import { cityFallbackSprite, getCitiesByProvince, type City } from "@/data/cities";
 import { hikingThemeLabels } from "@/data/hiking";
 import { getLatestMemory, sortMemoriesByTime, type Memory } from "@/data/memories";
-import { getLitCityIds, memoryStoreUpdatedEvent, type LocalMemoryStore } from "@/data/progress";
+import { getLitCityIds, type LocalMemoryStore } from "@/data/progress";
+import { setMemories, useMemories } from "@/lib/client/memoriesStore";
 import { adminModeUpdatedEvent, readAdminMode } from "@/data/adminMode";
 import type { Province } from "@/data/provinces";
 import { LocalPrivacyImage, LocalPrivacyImg } from "@/components/LocalPrivacyImage";
@@ -419,7 +420,7 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
   const [nudgedCityId, setNudgedCityId] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [frameScale, setFrameScale] = useState(1);
-  const [localMemories, setLocalMemories] = useState<LocalMemoryStore>({});
+  const { memories: localMemories } = useMemories();
   const [cityAssets, setCityAssets] = useState<CityAssetStore>({});
   const [camera, setCameraState] = useState<MapCamera>({ scale: 1, x: 0, y: 0 });
   const provinceCities = useMemo(() => getCitiesByProvince(province.id), [province.id]);
@@ -499,20 +500,12 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
     let cancelled = false;
 
     async function loadLocalState() {
-      const [memoryResponse, assetResponse] = await Promise.all([
-        fetch("/api/memories", { cache: "no-store" }).catch(() => null),
-        fetch("/api/city-assets", { cache: "no-store" }).catch(() => null),
-      ]);
-
-      const memoryData = (await memoryResponse?.json().catch(() => null)) as
-        | { memories?: LocalMemoryStore }
-        | null;
+      const assetResponse = await fetch("/api/city-assets", { cache: "no-store" }).catch(() => null);
       const assetData = (await assetResponse?.json().catch(() => null)) as
         | { assets?: CityAssetStore }
         | null;
 
       if (cancelled) return;
-      if (memoryData?.memories) setLocalMemories(memoryData.memories);
       if (assetData?.assets) setCityAssets(assetData.assets);
     }
 
@@ -613,12 +606,8 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
 
     const data = (await response.json()) as { memory: Memory; memories: LocalMemoryStore };
 
-    setLocalMemories(() => {
-      localMemoriesRef.current = data.memories;
-
-      return data.memories;
-    });
-    window.dispatchEvent(new CustomEvent(memoryStoreUpdatedEvent, { detail: data.memories }));
+    localMemoriesRef.current = data.memories;
+    setMemories(data.memories);
   };
 
   const handleSetMemoryCover = async (cityId: string, memoryId: string, coverImage: string) => {
@@ -634,12 +623,8 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
 
     const data = (await response.json()) as { memory: Memory; memories: LocalMemoryStore };
 
-    setLocalMemories(() => {
-      localMemoriesRef.current = data.memories;
-
-      return data.memories;
-    });
-    window.dispatchEvent(new CustomEvent(memoryStoreUpdatedEvent, { detail: data.memories }));
+    localMemoriesRef.current = data.memories;
+    setMemories(data.memories);
   };
 
   const handleUpdateMemory = async (cityId: string, memoryId: string, memory: Memory) => {
@@ -655,12 +640,8 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
 
     const data = (await response.json()) as { memory: Memory; memories: LocalMemoryStore };
 
-    setLocalMemories(() => {
-      localMemoriesRef.current = data.memories;
-
-      return data.memories;
-    });
-    window.dispatchEvent(new CustomEvent(memoryStoreUpdatedEvent, { detail: data.memories }));
+    localMemoriesRef.current = data.memories;
+    setMemories(data.memories);
   };
 
   const handleDeleteMemory = async (cityId: string, memoryId: string) => {
@@ -676,12 +657,8 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
 
     const data = (await response.json()) as { memories: LocalMemoryStore };
 
-    setLocalMemories(() => {
-      localMemoriesRef.current = data.memories;
-
-      return data.memories;
-    });
-    window.dispatchEvent(new CustomEvent(memoryStoreUpdatedEvent, { detail: data.memories }));
+    localMemoriesRef.current = data.memories;
+    setMemories(data.memories);
   };
 
   const handleSaveCityAsset = async (cityId: string, image: string) => {
@@ -1036,7 +1013,7 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
         onClick={(event) => event.stopPropagation()}
       >
         <button
-          className="grid h-9 w-9 place-items-center rounded-[7px] text-[#5A6670] transition hover:bg-[#D6E8F0]/45"
+          className="grid h-11 w-11 place-items-center rounded-[7px] text-[#5A6670] transition hover:bg-[#D6E8F0]/45"
           type="button"
           onClick={() => zoomFromCenter(0.88)}
           aria-label="缩小地图"
@@ -1047,7 +1024,7 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
           {Math.round(camera.scale * 100)}%
         </span>
         <button
-          className="grid h-9 w-9 place-items-center rounded-[7px] text-[#5A6670] transition hover:bg-[#F5DCE0]/55"
+          className="grid h-11 w-11 place-items-center rounded-[7px] text-[#5A6670] transition hover:bg-[#F5DCE0]/55"
           type="button"
           onClick={() => zoomFromCenter(1.12)}
           aria-label="放大地图"
@@ -1055,7 +1032,7 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
           <Plus className="h-4 w-4" />
         </button>
         <button
-          className="grid h-9 w-9 place-items-center rounded-[7px] text-[#5A6670] transition hover:bg-[#D4E8D0]/55"
+          className="grid h-11 w-11 place-items-center rounded-[7px] text-[#5A6670] transition hover:bg-[#D4E8D0]/55"
           type="button"
           onClick={resetCamera}
           aria-label="重置地图视角"
@@ -1074,7 +1051,7 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
       >
         <div className="mb-2 flex items-baseline justify-between gap-2">
           <h2 className="text-sm font-semibold text-[#5A6670]">地点</h2>
-          <span className="text-xs font-medium text-[#5A6670]/54">
+          <span className="text-xs font-medium text-[#5A6670]/72">
             {filteredCityList.length}/{provinceCities.length}
           </span>
         </div>
@@ -1089,7 +1066,7 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
               className={`flex-1 rounded-[5px] px-1 py-1 text-[11px] font-semibold transition ${
                 placeFilter === key
                   ? "bg-[#FAFBF7] text-[#5A6670] shadow-[0_2px_6px_rgba(90,102,112,0.10)]"
-                  : "text-[#5A6670]/52 hover:text-[#5A6670]"
+                  : "text-[#5A6670]/72 hover:text-[#5A6670]"
               }`}
               type="button"
               onClick={() => setPlaceFilter(key)}
@@ -1100,7 +1077,7 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
           ))}
         </div>
         <input
-          className="mb-2 w-full rounded-[6px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/80 px-2.5 py-1.5 text-xs text-[#5A6670] placeholder:text-[#5A6670]/38 outline-none transition focus:border-[#A8C8DC] focus:bg-white"
+          className="mb-2 w-full rounded-[6px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/80 px-2.5 py-1.5 text-xs text-[#5A6670] placeholder:text-[#5A6670]/72 outline-none transition focus:border-[#A8C8DC] focus:bg-white"
           value={placeQuery}
           onChange={(event) => setPlaceQuery(event.target.value)}
           placeholder="搜索地点"
@@ -1110,9 +1087,9 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
           {listGroups.map((group) => (
             <div key={group.key} className="space-y-1">
               {group.label && (
-                <p className="px-2 pb-0.5 pt-1 text-[10px] font-semibold tracking-wide text-[#5A6670]/38">
+                <p className="px-2 pb-0.5 pt-1 text-[10px] font-semibold tracking-wide text-[#5A6670]/72">
                   {group.label}
-                  <span className="ml-1 font-medium text-[#5A6670]/30">{group.cities.length}</span>
+                  <span className="ml-1 font-medium text-[#5A6670]/72">{group.cities.length}</span>
                 </p>
               )}
               {group.cities.map((city) => {
@@ -1133,7 +1110,7 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
                     <span className="flex min-w-0 items-center gap-2">
                       {city.kind === "hike" ? (
                         <Mountain
-                          className={`h-3.5 w-3.5 shrink-0 ${lit ? "text-[#E8B8C2]" : "text-[#5A6670]/38"}`}
+                          className={`h-3.5 w-3.5 shrink-0 ${lit ? "text-[#E8B8C2]" : "text-[#5A6670]/72"}`}
                           strokeWidth={2.2}
                         />
                       ) : (
@@ -1145,7 +1122,7 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
                       )}
                       <span className="truncate font-semibold">{city.name}</span>
                     </span>
-                    <span className={`shrink-0 text-[11px] ${lit ? "text-[#E8B8C2]/80" : "text-[#5A6670]/40"}`}>
+                    <span className={`shrink-0 text-[11px] ${lit ? "text-[#E8B8C2]/80" : "text-[#5A6670]/72"}`}>
                       {lit ? "已去过" : "未去过"}
                     </span>
                   </button>
@@ -1154,7 +1131,7 @@ export default function ProvinceMap({ province, width = 1120, height = 760 }: Pr
             </div>
           ))}
           {filteredCityList.length === 0 && (
-            <p className="px-2 py-6 text-center text-xs text-[#5A6670]/46">没有匹配的地点</p>
+            <p className="px-2 py-6 text-center text-xs text-[#5A6670]/72">没有匹配的地点</p>
           )}
         </div>
       </aside>
@@ -1239,7 +1216,7 @@ function CityMarker({ city, lit, selected }: Readonly<{ city: City; lit: boolean
           compactLandmark ? "gap-1.5 px-3 py-1.5 text-xs" : "gap-2 px-4 py-2 text-sm"
         } ${
           compactLandmark && !lit ? "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" : "opacity-100"
-        } ${lit ? "text-[#E8B8C2]" : "text-[#5A6670]/58"}
+        } ${lit ? "text-[#E8B8C2]" : "text-[#5A6670]/72"}
         }`}
         style={{
           left: `calc(50% + ${layout.labelX}px)`,
@@ -1257,7 +1234,7 @@ function CityMarker({ city, lit, selected }: Readonly<{ city: City; lit: boolean
         />
         {city.name}
         {city.nameEn !== city.name && (
-          <span className={lit ? "font-normal text-[#E8B8C2]/80" : "font-normal text-[#5A6670]/42"}>
+          <span className={lit ? "font-normal text-[#E8B8C2]/80" : "font-normal text-[#5A6670]/72"}>
             {city.nameEn}
           </span>
         )}
@@ -1618,11 +1595,11 @@ function MemoryCard({
             <span className={`h-3 w-3 rounded-sm ${isLit ? "bg-[#E8B8C2]" : "bg-[#D8DDD8]"}`} />
             {city.name}
             {city.kind !== "hike" && city.nameEn !== city.name && (
-              <span className="text-sm font-normal text-[#5A6670]/62">{city.nameEn}</span>
+              <span className="text-sm font-normal text-[#5A6670]/72">{city.nameEn}</span>
             )}
           </h2>
           {city.kind === "hike" && (
-            <p className="mt-1.5 text-xs text-[#5A6670]/52">{city.landmark}</p>
+            <p className="mt-1.5 text-xs text-[#5A6670]/72">{city.landmark}</p>
           )}
           <p className="mt-2.5 flex flex-wrap items-center gap-2 text-sm text-[#5A6670]/76">
             {memory?.date ?? "添加回忆后点亮"}
@@ -1633,17 +1610,17 @@ function MemoryCard({
             )}
           </p>
           {city.kind === "hike" && city.elevation ? (
-            <p className="mt-1.5 text-xs font-medium text-[#5A6670]/46">
+            <p className="mt-1.5 text-xs font-medium text-[#5A6670]/72">
               海拔 {city.elevation.toLocaleString("zh-CN")} m · {hikingDifficulty(city.elevation)}
             </p>
           ) : null}
           {!isAdmin && (
-            <p className="mt-2 text-xs font-semibold text-[#5A6670]/42">管理员锁定，无法修改回忆</p>
+            <p className="mt-2 text-xs font-semibold text-[#5A6670]/72">管理员锁定，无法修改回忆</p>
           )}
         </div>
         <div className="flex items-center gap-1">
           <button
-            className="grid h-8 w-8 place-items-center rounded-[6px] text-[#5A6670]/62 transition hover:bg-[#D6E8F0]/32 hover:text-[#A8C8DC]"
+            className="grid h-11 w-11 place-items-center rounded-[6px] text-[#5A6670]/62 transition hover:bg-[#D6E8F0]/32 hover:text-[#A8C8DC]"
             onClick={() => setExpanded((value) => !value)}
             aria-label={expanded ? "收起地点记录面板" : "展开地点记录面板"}
             type="button"
@@ -1651,7 +1628,7 @@ function MemoryCard({
             {expanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
           </button>
           <button
-            className="grid h-8 w-8 place-items-center rounded-[6px] text-[#5A6670]/62 transition hover:bg-[#D8DDD8]/28 hover:text-[#5A6670]"
+            className="grid h-11 w-11 place-items-center rounded-[6px] text-[#5A6670]/62 transition hover:bg-[#D8DDD8]/28 hover:text-[#5A6670]"
             onClick={onClose}
             aria-label="关闭回忆卡片"
             type="button"
@@ -1662,7 +1639,7 @@ function MemoryCard({
       </div>
 
       {expanded && (
-        <div className="mt-4 flex rounded-[8px] border border-[#D8DDD8]/72 bg-[#FAFBF7]/72 p-1 text-xs font-semibold text-[#5A6670]/58">
+        <div className="mt-4 flex rounded-[8px] border border-[#D8DDD8]/72 bg-[#FAFBF7]/72 p-1 text-xs font-semibold text-[#5A6670]/72">
           {([
             ["memory", "回忆"],
             ["gallery", "相册"],
@@ -1691,7 +1668,7 @@ function MemoryCard({
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-semibold text-[#5A6670]/72">地图地标图</p>
-                <p className="mt-1 text-[11px] leading-4 text-[#5A6670]/46">
+                <p className="mt-1 text-[11px] leading-4 text-[#5A6670]/72">
                   上传后会显示在省份地图里，不需要先点亮地点。
                 </p>
               </div>
@@ -1716,7 +1693,7 @@ function MemoryCard({
               </button>
               {hasCustomLandmark && (
                 <button
-                  className="grid h-8 w-8 place-items-center rounded-[6px] border border-[#F5DCE0] text-[#E8B8C2] transition hover:bg-[#F5DCE0]/45 disabled:opacity-45"
+                  className="grid h-11 w-11 place-items-center rounded-[6px] border border-[#F5DCE0] text-[#E8B8C2] transition hover:bg-[#F5DCE0]/45 disabled:opacity-45"
                   type="button"
                   onClick={handleDeleteLandmark}
                   disabled={landmarkSaving || !isAdmin}
@@ -1821,7 +1798,7 @@ function MemoryCard({
               ))}
             </div>
           ) : (
-            <p className="rounded-[7px] border border-dashed border-[#D8DDD8] px-4 py-6 text-center text-sm text-[#5A6670]/56">
+            <p className="rounded-[7px] border border-dashed border-[#D8DDD8] px-4 py-6 text-center text-sm text-[#5A6670]/72">
               还没有照片，添加第一段回忆后会出现在这里。
             </p>
           )}
@@ -1832,7 +1809,7 @@ function MemoryCard({
         <div className="mt-4 border-t border-dashed border-[#D8DDD8] pt-4">
           <div className="flex items-baseline justify-between gap-3">
             <p className="text-xs font-semibold text-[#5A6670]/70">历史记录</p>
-            <span className="text-[11px] text-[#5A6670]/42">{memories.length} 条</span>
+            <span className="text-[11px] text-[#5A6670]/72">{memories.length} 条</span>
           </div>
           <div className={`mt-3 ${expanded ? "space-y-4" : "space-y-3"}`}>
             {memories.map((record, recordIndex) => {
@@ -1855,7 +1832,7 @@ function MemoryCard({
                       {editable ? (
                         <>
                           <button
-                            className="grid h-6 w-6 place-items-center rounded-[5px] text-[#5A6670]/46 transition hover:bg-[#D6E8F0]/34 hover:text-[#A8C8DC]"
+                            className="grid h-11 w-11 place-items-center rounded-[5px] text-[#5A6670]/72 transition hover:bg-[#D6E8F0]/34 hover:text-[#A8C8DC]"
                             type="button"
                             onClick={() => startEdit(record)}
                             disabled={!isAdmin}
@@ -1864,7 +1841,7 @@ function MemoryCard({
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
                           <button
-                            className="grid h-6 w-6 place-items-center rounded-[5px] text-[#5A6670]/46 transition hover:bg-[#F5DCE0]/46 hover:text-[#E8B8C2] disabled:opacity-40"
+                            className="grid h-11 w-11 place-items-center rounded-[5px] text-[#5A6670]/72 transition hover:bg-[#F5DCE0]/46 hover:text-[#E8B8C2] disabled:opacity-40"
                             type="button"
                             onClick={() => handleDelete(record)}
                             disabled={!isAdmin || deletingMemoryId === record.id}
@@ -1874,7 +1851,7 @@ function MemoryCard({
                           </button>
                         </>
                       ) : (
-                        <span className="text-[10px] text-[#5A6670]/36">示例</span>
+                        <span className="text-[10px] text-[#5A6670]/72">示例</span>
                       )}
                     </div>
                   </div>
@@ -1915,7 +1892,7 @@ function MemoryCard({
 
       {showMemory && !formOpen && !isAdmin && (
         <Link
-          className="mt-4 flex w-full items-center gap-2 border-t border-dashed border-[#D8DDD8] pt-4 text-sm font-medium text-[#5A6670]/58 transition hover:text-[#A8C8DC]"
+          className="mt-4 flex w-full items-center gap-2 border-t border-dashed border-[#D8DDD8] pt-4 text-sm font-medium text-[#5A6670]/72 transition hover:text-[#A8C8DC]"
           href="/settings"
         >
           <Plus className="h-4 w-4" />
@@ -1937,7 +1914,7 @@ function MemoryCard({
               <label className="block">
                 <span className="text-xs font-medium text-[#5A6670]/70">日期</span>
                 <input
-                  className="mt-1.5 w-full rounded-[6px] border border-[#D8DDD8] bg-[#FAFBF7] px-3 py-2 text-sm text-[#5A6670] placeholder:text-[#5A6670]/40 outline-none transition focus:border-[#E8B8C2]"
+                  className="mt-1.5 w-full rounded-[6px] border border-[#D8DDD8] bg-[#FAFBF7] px-3 py-2 text-sm text-[#5A6670] placeholder:text-[#5A6670]/72 outline-none transition focus:border-[#E8B8C2]"
                   type="text"
                   value={date}
                   onChange={(event) => setDate(event.target.value)}
@@ -1957,12 +1934,12 @@ function MemoryCard({
               <label className="block">
                 <span className="flex items-center justify-between gap-3 text-xs font-medium text-[#5A6670]/70">
                   一句话回忆
-                  <span className="font-normal text-[#5A6670]/45">
+                  <span className="font-normal text-[#5A6670]/72">
                     {text.length}/{memoryTextMaxLength}
                   </span>
                 </span>
                 <textarea
-                  className="mt-1.5 w-full resize-none rounded-[6px] border border-[#D8DDD8] bg-[#FAFBF7] px-3 py-2 text-sm leading-6 text-[#5A6670] placeholder:text-[#5A6670]/40 outline-none transition focus:border-[#E8B8C2]"
+                  className="mt-1.5 w-full resize-none rounded-[6px] border border-[#D8DDD8] bg-[#FAFBF7] px-3 py-2 text-sm leading-6 text-[#5A6670] placeholder:text-[#5A6670]/72 outline-none transition focus:border-[#E8B8C2]"
                   rows={3}
                   value={text}
                   onChange={(event) => setText(event.target.value)}
@@ -2005,7 +1982,7 @@ function MemoryCard({
                           </span>
                         ))}
                       </span>
-                      <span className="mt-2 block text-xs text-[#5A6670]/58">
+                      <span className="mt-2 block text-xs text-[#5A6670]/72">
                         已选择 {photoDrafts.length} 张
                       </span>
                       {isReadingPhoto && (
@@ -2036,7 +2013,7 @@ function MemoryCard({
                   {isSaving ? "保存中" : isEditing ? "保存修改" : "保存回忆"}
                 </button>
                 <button
-                  className="rounded-[6px] px-3 py-2 text-sm text-[#5A6670]/62 transition hover:bg-[#D8DDD8]/28 hover:text-[#5A6670]"
+                  className="rounded-[6px] px-3 py-2 text-sm text-[#5A6670]/72 transition hover:bg-[#D8DDD8]/28 hover:text-[#5A6670]"
                   type="button"
                   disabled={isSaving}
                   onClick={() => {

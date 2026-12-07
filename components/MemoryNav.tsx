@@ -44,7 +44,7 @@ export function MemorySidebar({ active }: Readonly<{ active: MemoryNavKey }>) {
           <Heart className="h-10 w-10 fill-[#F5DCE0] text-[#E8B8C2]" />
         </div>
         <p className="mt-2 text-lg font-semibold text-[#5A6670]">我们的地图</p>
-        <p className="mt-1 text-xs text-[#5A6670]/52">只属于两个人的回忆</p>
+        <p className="mt-1 text-xs text-[#5A6670]/72">只属于两个人的回忆</p>
       </div>
 
       <nav className="mt-10 space-y-2">
@@ -69,7 +69,7 @@ export function MemorySidebar({ active }: Readonly<{ active: MemoryNavKey }>) {
         })}
       </nav>
 
-      <div className="mt-10 rounded-[8px] border border-[#D8DDD8]/72 bg-[#FAFBF7]/72 p-4 text-sm leading-7 text-[#5A6670]/62 shadow-[0_12px_26px_rgba(90,102,112,0.05)]">
+      <div className="mt-10 rounded-[8px] border border-[#D8DDD8]/72 bg-[#FAFBF7]/72 p-4 text-sm leading-7 text-[#5A6670]/72 shadow-[0_12px_26px_rgba(90,102,112,0.05)]">
         在地图的每个角落，都有我们一起走过的故事
         <Heart className="ml-1 inline h-3.5 w-3.5 fill-[#F5DCE0] text-[#E8B8C2]" />
       </div>
@@ -91,7 +91,9 @@ export function MemoryPageShell({
       <span className="absolute right-[17%] top-[15%] h-2 w-2 bg-[#D6E8F0]" aria-hidden="true" />
       <div className="relative z-10 flex min-h-screen">
         <MemorySidebar active={active} />
-        <section className="min-w-0 flex-1 px-6 py-8 sm:px-10">{children}</section>
+        <section className="min-w-0 flex-1 px-6 py-8 pb-[calc(var(--mobile-tab-height)_+_var(--safe-bottom)_+_2rem)] sm:px-10 lg:pb-8">
+          {children}
+        </section>
       </div>
     </main>
   );

@@ -42,10 +42,10 @@ export default async function ProvincePage({ params }: ProvincePageProps) {
               <ArrowLeft className="h-6 w-6" />
             </Link>
             <div className="flex items-baseline gap-3">
-              <h1 className="text-[28px] font-semibold tracking-[-0.01em] text-[#5A6670]">
+              <h1 className="whitespace-nowrap text-[26px] font-semibold tracking-[-0.01em] text-[#5A6670] sm:text-[28px]">
                 {province.name}
               </h1>
-              <p className="text-lg font-medium text-[#5A6670]/72">{province.nameEn}</p>
+              <p className="hidden text-lg font-medium text-[#5A6670]/72 sm:block">{province.nameEn}</p>
             </div>
             <ProvinceProgressBadge provinceId={province.id} total={cityTotal} />
           </div>
@@ -53,11 +53,11 @@ export default async function ProvincePage({ params }: ProvincePageProps) {
           <div aria-hidden="true" />
         </header>
 
-        <section className="relative z-10 flex flex-1 items-center justify-center pb-28 pt-6 sm:pb-16">
+        <section className="relative z-10 flex flex-1 items-center justify-center pb-[calc(var(--mobile-tab-height)_+_var(--safe-bottom)_+_2rem)] pt-6 sm:pb-16">
           <ProvinceMap province={province} />
         </section>
 
-        <div className="absolute bottom-8 left-6 z-40 rounded-[8px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/76 px-5 py-4 text-sm text-[#5A6670]/78 shadow-[0_10px_28px_rgba(90,102,112,0.08)] backdrop-blur sm:left-9">
+        <div className="absolute bottom-[calc(var(--mobile-tab-height)_+_var(--safe-bottom)_+_1rem)] left-6 z-40 rounded-[8px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/76 px-5 py-4 text-sm text-[#5A6670]/78 shadow-[0_10px_28px_rgba(90,102,112,0.08)] backdrop-blur sm:left-9 lg:bottom-8">
           <div className="flex items-center gap-3">
             <span className="h-3.5 w-3.5 rounded-full bg-[#E8B8C2] shadow-[0_0_10px_rgba(232,184,194,0.55)]" />
             <span>已探索</span>

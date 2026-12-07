@@ -92,7 +92,7 @@ function DemoPhotoPlaceholder({ city }: Readonly<{ city?: string }>) {
       <div className="relative grid h-16 w-16 place-items-center rounded-[8px] border border-[#D8DDD8]/90 bg-[#FAFBF7]/72 text-[#A8C8DC] shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]">
         <Camera className="h-7 w-7" />
       </div>
-      <p className="absolute bottom-3 text-xs font-semibold text-[#5A6670]/45">
+      <p className="absolute bottom-3 text-xs font-semibold text-[#5A6670]/72">
         {city ? `${city} 演示占位` : "演示占位"}
       </p>
     </div>
@@ -167,7 +167,7 @@ function DemoMap({
             aria-label="拖动缩放演示地图"
             style={{ "--zoom-progress": `${zoomProgress}%` } as CSSProperties}
           />
-          <span className="text-[10px] font-semibold leading-none text-[#5A6670]/58">
+          <span className="text-[10px] font-semibold leading-none text-[#5A6670]/72">
             {Math.round(zoom * 100)}%
           </span>
         </div>
@@ -287,7 +287,7 @@ function DemoMap({
           >
             <span className="mr-2 inline-block h-2 w-2 rounded-sm bg-[#E8B8C2]" />
             {hoveredPath.province.name}
-            <span className="ml-2 text-[#5A6670]/60">{hoveredPath.province.nameEn}</span>
+            <span className="ml-2 text-[#5A6670]/72">{hoveredPath.province.nameEn}</span>
           </motion.div>
         )}
       </motion.div>
@@ -304,14 +304,14 @@ function DemoCityPanel({ selectedProvinceId }: Readonly<{ selectedProvinceId: st
   return (
     <aside className="z-20 flex h-full w-full max-w-[360px] shrink-0 flex-col border-l border-[#D8DDD8]/70 bg-[#FAFBF7]/76 px-5 py-6 shadow-[-18px_0_44px_rgba(90,102,112,0.07)] backdrop-blur-xl max-lg:hidden">
       <div className="rounded-[8px] border border-[#D8DDD8]/80 bg-white/36 p-4 shadow-[0_14px_32px_rgba(90,102,112,0.08)]">
-        <div className="flex items-center gap-2 text-xs font-semibold text-[#5A6670]/60">
+        <div className="flex items-center gap-2 text-xs font-semibold text-[#5A6670]/72">
           <LockKeyhole className="h-4 w-4 text-[#A8C8DC]" />
           只读演示
         </div>
         <h2 className="mt-2 text-2xl font-semibold leading-tight text-[#5A6670]">
           {selectedProvince?.name ?? "演示地图"}
         </h2>
-        <p className="mt-2 text-sm leading-6 text-[#5A6670]/62">
+        <p className="mt-2 text-sm leading-6 text-[#5A6670]/72">
           使用静态样例数据展示点亮和城市记录，适合录制讲解流程。
         </p>
       </div>
@@ -327,7 +327,7 @@ function DemoCityPanel({ selectedProvinceId }: Readonly<{ selectedProvinceId: st
             key={label}
           >
             <p className="text-xl font-semibold text-[#5A6670]">{value}</p>
-            <p className="mt-1 text-[11px] font-medium text-[#5A6670]/50">{label}</p>
+            <p className="mt-1 text-[11px] font-medium text-[#5A6670]/72">{label}</p>
           </div>
         ))}
       </div>
@@ -348,9 +348,9 @@ function DemoCityPanel({ selectedProvinceId }: Readonly<{ selectedProvinceId: st
               <div className="p-3">
                 <div className="flex items-center justify-between gap-3">
                   <p className="min-w-0 truncate text-sm font-semibold text-[#5A6670]">{memory.city}</p>
-                  <span className="shrink-0 text-xs font-medium text-[#5A6670]/48">{memory.date}</span>
+                  <span className="shrink-0 text-xs font-medium text-[#5A6670]/72">{memory.date}</span>
                 </div>
-                <p className="mt-1 line-clamp-2 text-xs leading-5 text-[#5A6670]/60">{memory.text}</p>
+                <p className="mt-1 line-clamp-2 text-xs leading-5 text-[#5A6670]/72">{memory.text}</p>
               </div>
             </article>
           );
@@ -404,13 +404,13 @@ export default function DemoExperience() {
         <section className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden px-6 py-7 sm:px-9">
           <header className="flex items-start justify-between gap-5">
             <div>
-              <div className="flex items-center gap-2 text-sm font-semibold text-[#5A6670]/58">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[#5A6670]/72">
                 <MapPinned className="h-4 w-4 text-[#E8B8C2]" />
                 Map of Us
               </div>
               <h1 className="mt-2 text-[30px] font-semibold leading-tight text-[#5A6670]">录屏演示页</h1>
             </div>
-            <div className="flex items-center gap-2 rounded-full border border-[#D8DDD8]/80 bg-[#FAFBF7]/76 px-4 py-2 text-sm font-semibold text-[#5A6670]/62 shadow-[0_10px_26px_rgba(90,102,112,0.08)] backdrop-blur">
+            <div className="flex items-center gap-2 rounded-full border border-[#D8DDD8]/80 bg-[#FAFBF7]/76 px-4 py-2 text-sm font-semibold text-[#5A6670]/72 shadow-[0_10px_26px_rgba(90,102,112,0.08)] backdrop-blur">
               <LockKeyhole className="h-4 w-4 text-[#A8C8DC]" />
               不保存数据
             </div>
@@ -431,7 +431,7 @@ export default function DemoExperience() {
                 <span>未点亮</span>
               </div>
             </div>
-            <div className="hidden items-center gap-2 rounded-[8px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/72 px-4 py-3 text-sm font-medium text-[#5A6670]/62 shadow-[0_10px_28px_rgba(90,102,112,0.08)] backdrop-blur sm:flex">
+            <div className="hidden items-center gap-2 rounded-[8px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/72 px-4 py-3 text-sm font-medium text-[#5A6670]/72 shadow-[0_10px_28px_rgba(90,102,112,0.08)] backdrop-blur sm:flex">
               <MousePointer2 className="h-4 w-4 text-[#A8C8DC]" />
               点击省份只切换画面状态
             </div>
@@ -445,7 +445,7 @@ export default function DemoExperience() {
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-[#5A6670]">演示相框</p>
-                  <p className="truncate text-xs font-medium text-[#5A6670]/48">无真实照片，不连接存储</p>
+                  <p className="truncate text-xs font-medium text-[#5A6670]/72">无真实照片，不连接存储</p>
                 </div>
               </div>
               <div className="relative aspect-[4/3] overflow-hidden rounded-[6px] border border-[#D8DDD8]/80 bg-[#D6E8F0]/45">

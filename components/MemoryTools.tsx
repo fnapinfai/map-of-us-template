@@ -17,9 +17,14 @@ import {
 import { cities } from "@/data/cities";
 import { MemoryPageShell, type MemoryNavKey } from "@/components/MemoryNav";
 import {
-  memoryStoreUpdatedEvent,
   type LocalMemoryStore,
 } from "@/data/progress";
+import {
+  getMemoriesState,
+  loadMemories,
+  setMemories,
+  useMemories,
+} from "@/lib/client/memoriesStore";
 import {
   readAppSettings,
   writeAppSettings,
@@ -335,9 +340,9 @@ function MemoryToolPage({ config }: Readonly<{ config: ToolConfig }>) {
             <Icon className="h-8 w-8 fill-[#F5DCE0] text-[#E8B8C2]" />
             <h1 className="text-[34px] font-semibold leading-tight text-[#5A6670]">{config.title}</h1>
           </div>
-          <p className="mt-2 text-sm font-medium text-[#5A6670]/58">{config.subtitle}</p>
+          <p className="mt-2 text-sm font-medium text-[#5A6670]/72">{config.subtitle}</p>
         </div>
-        <div className="rounded-[8px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/72 px-4 py-2 text-sm font-semibold text-[#5A6670]/62 shadow-[0_8px_24px_rgba(90,102,112,0.08)] backdrop-blur">
+        <div className="rounded-[8px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/72 px-4 py-2 text-sm font-semibold text-[#5A6670]/72 shadow-[0_8px_24px_rgba(90,102,112,0.08)] backdrop-blur">
           {items.length} 条
         </div>
       </header>
@@ -346,7 +351,7 @@ function MemoryToolPage({ config }: Readonly<{ config: ToolConfig }>) {
         <div className="h-fit rounded-[8px] border border-[#D8DDD8]/78 bg-[#FAFBF7]/76 p-5 shadow-[0_12px_28px_rgba(90,102,112,0.06)] backdrop-blur">
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm font-semibold text-[#5A6670]">{editingId ? "编辑" : "新增"}</p>
-            {!isAdmin && <span className="text-xs font-semibold text-[#5A6670]/42">管理员锁定</span>}
+            {!isAdmin && <span className="text-xs font-semibold text-[#5A6670]/72">管理员锁定</span>}
           </div>
           <input
             className="mt-4 w-full rounded-[7px] border border-[#D8DDD8] bg-[#FAFBF7] px-3 py-2 text-sm outline-none transition focus:border-[#E8B8C2]"
@@ -397,7 +402,7 @@ function MemoryToolPage({ config }: Readonly<{ config: ToolConfig }>) {
             disabled={!isAdmin}
           />
           <button
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-[7px] bg-[#F5DCE0] px-4 py-2.5 text-sm font-semibold text-[#E8B8C2] transition hover:bg-[#E8B8C2] hover:text-[#FAFBF7] disabled:opacity-45"
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-[7px] bg-[#F5DCE0] min-h-11 px-4 py-2.5 text-sm font-semibold text-[#E8B8C2] transition hover:bg-[#E8B8C2] hover:text-[#FAFBF7] disabled:opacity-45"
             type="button"
             onClick={save}
             disabled={!isAdmin || !canSave}
@@ -407,7 +412,7 @@ function MemoryToolPage({ config }: Readonly<{ config: ToolConfig }>) {
           </button>
           {editingId && (
             <button
-              className="mt-2 flex w-full items-center justify-center gap-2 rounded-[7px] px-4 py-2 text-sm font-semibold text-[#5A6670]/56 transition hover:bg-[#D8DDD8]/28 hover:text-[#5A6670]"
+              className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-[7px] px-4 py-2 text-sm font-semibold text-[#5A6670]/72 transition hover:bg-[#D8DDD8]/28 hover:text-[#5A6670]"
               type="button"
               onClick={resetForm}
             >
@@ -430,11 +435,11 @@ function MemoryToolPage({ config }: Readonly<{ config: ToolConfig }>) {
                   <div>
                     <h2 className="text-lg font-semibold text-[#5A6670]">{item.title}</h2>
                     {city && <p className="mt-1 text-sm text-[#A8C8DC]">{city.name}</p>}
-                    {item.date && <p className="mt-1 text-sm text-[#5A6670]/54">{item.date}</p>}
+                    {item.date && <p className="mt-1 text-sm text-[#5A6670]/72">{item.date}</p>}
                   </div>
                   <div className="flex items-center gap-1">
                     <button
-                      className="grid h-8 w-8 place-items-center rounded-[6px] text-[#5A6670]/42 transition hover:bg-[#D6E8F0]/34 hover:text-[#A8C8DC]"
+                      className="grid h-11 w-11 place-items-center rounded-[6px] text-[#5A6670]/72 transition hover:bg-[#D6E8F0]/34 hover:text-[#A8C8DC]"
                       type="button"
                       onClick={() => startEdit(item)}
                       aria-label="编辑"
@@ -443,7 +448,7 @@ function MemoryToolPage({ config }: Readonly<{ config: ToolConfig }>) {
                       <Pencil className="h-4 w-4" />
                     </button>
                     <button
-                      className="grid h-8 w-8 place-items-center rounded-[6px] text-[#5A6670]/42 transition hover:bg-[#F5DCE0]/45 hover:text-[#E8B8C2]"
+                      className="grid h-11 w-11 place-items-center rounded-[6px] text-[#5A6670]/72 transition hover:bg-[#F5DCE0]/45 hover:text-[#E8B8C2]"
                       type="button"
                       onClick={() => remove(item.id)}
                       aria-label="删除"
@@ -463,7 +468,7 @@ function MemoryToolPage({ config }: Readonly<{ config: ToolConfig }>) {
             );
           })}
           {items.length === 0 && (
-            <div className="rounded-[8px] border border-dashed border-[#D8DDD8] px-6 py-12 text-center text-sm text-[#5A6670]/54 md:col-span-2">
+            <div className="rounded-[8px] border border-dashed border-[#D8DDD8] px-6 py-12 text-center text-sm text-[#5A6670]/72 md:col-span-2">
               这里还空着，先放下第一条吧。
             </div>
           )}
@@ -487,7 +492,11 @@ export function TimeCapsulePage() {
 
 export function SettingsPage() {
   const isAdmin = useAdminMode();
-  const [memoryCount, setMemoryCount] = useState(0);
+  const { memories: sharedMemories } = useMemories();
+  const memoryCount = useMemo(
+    () => Object.values(sharedMemories).flat().length,
+    [sharedMemories],
+  );
   const [appSettings, setAppSettings] = useState<AppSettings>({});
   const [loginPhotos, setLoginPhotos] = useState<Record<string, string>>({});
   const [adminCode, setAdminCode] = useState("");
@@ -514,18 +523,13 @@ export function SettingsPage() {
   );
 
   const loadMemoryCount = async () => {
-    const response = await fetch("/api/memories", { cache: "no-store" }).catch(() => null);
-    if (!response?.ok) return {};
-    const data = (await response.json().catch(() => null)) as { memories?: LocalMemoryStore } | null;
-    const memories = data?.memories ?? {};
-    setMemoryCount(Object.values(memories).flat().length);
+    const memories = (await loadMemories(true)) ?? getMemoriesState().memories;
 
     return memories;
   };
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      void loadMemoryCount();
       const settings = readAppSettings();
       const legacyPhotos = settings.loginPhotos ?? {};
       const nextSettings = { ...settings, loginPhotos: undefined };
@@ -859,8 +863,7 @@ export function SettingsPage() {
         setAppSettings(settingsWithoutPhotos);
         setLoginPhotos(await readLoginPhotos());
       }
-      window.dispatchEvent(new CustomEvent(memoryStoreUpdatedEvent, { detail: data.memories }));
-      setMemoryCount(Object.values(data.memories).flat().length);
+      setMemories(data.memories);
       setStatus("导入完成，地图和回忆记录已刷新");
     } catch {
       setStatus("导入失败，请确认选择的是 Map of Us 备份文件");
@@ -907,7 +910,7 @@ export function SettingsPage() {
           <Settings className="h-8 w-8 text-[#A8C8DC]" />
           <h1 className="text-[34px] font-semibold leading-tight text-[#5A6670]">设置</h1>
         </div>
-        <p className="mt-2 text-sm font-medium text-[#5A6670]/58">管理本地数据和当前项目状态。</p>
+        <p className="mt-2 text-sm font-medium text-[#5A6670]/72">管理本地数据和当前项目状态。</p>
       </header>
 
       <section className="mt-10 grid gap-4 md:grid-cols-2">
@@ -921,7 +924,7 @@ export function SettingsPage() {
               )}
               <div>
                 <p className="text-sm font-semibold text-[#5A6670]">管理员模式</p>
-                <p className="mt-1 text-xs text-[#5A6670]/52">
+                <p className="mt-1 text-xs text-[#5A6670]/72">
                   {isAdmin ? "已开启，可以编辑和导入数据。" : "未开启，设置改动和删除操作已锁定。"}
                 </p>
               </div>
@@ -929,7 +932,7 @@ export function SettingsPage() {
 
             {isAdmin ? (
               <button
-                className="rounded-[7px] border border-[#D8DDD8] px-4 py-2 text-sm font-semibold text-[#5A6670]/64 transition hover:bg-white/60"
+                className="rounded-[7px] border border-[#D8DDD8] min-h-11 px-4 py-2 text-sm font-semibold text-[#5A6670]/64 transition hover:bg-white/60"
                 type="button"
                 onClick={lockAdmin}
               >
@@ -938,7 +941,7 @@ export function SettingsPage() {
             ) : (
               <div className="flex flex-wrap items-center gap-2">
                 <input
-                  className="min-h-10 w-36 rounded-[7px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/70 px-3 text-sm text-[#5A6670] outline-none transition focus:border-[#A8C8DC] focus:bg-white"
+                  className="min-h-11 w-36 rounded-[7px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/70 px-3 text-sm text-[#5A6670] outline-none transition focus:border-[#A8C8DC] focus:bg-white"
                   value={adminCode}
                   onChange={(event) => {
                     setAdminCode(event.target.value);
@@ -951,7 +954,7 @@ export function SettingsPage() {
                   type="password"
                 />
                 <button
-                  className="rounded-[7px] bg-[#F5DCE0] px-4 py-2 text-sm font-semibold text-[#E8B8C2] transition hover:bg-[#E8B8C2] hover:text-[#FAFBF7]"
+                  className="rounded-[7px] bg-[#F5DCE0] min-h-11 px-4 py-2 text-sm font-semibold text-[#E8B8C2] transition hover:bg-[#E8B8C2] hover:text-[#FAFBF7]"
                   type="button"
                   onClick={() => void unlockAdmin()}
                 >
@@ -966,7 +969,7 @@ export function SettingsPage() {
         <div className="rounded-[8px] border border-[#D8DDD8]/78 bg-[#FAFBF7]/76 p-5 shadow-[0_12px_28px_rgba(90,102,112,0.06)] md:col-span-2">
           <div>
             <p className="text-sm font-semibold text-[#5A6670]">密码设置</p>
-            <p className="mt-2 text-sm leading-6 text-[#5A6670]/62">
+            <p className="mt-2 text-sm leading-6 text-[#5A6670]/72">
               修改打开应用的进入密码和管理员密码。修改后立即生效，下次打开也用新密码。需要先开启管理员模式。
             </p>
             {canPersistPassword === false && (
@@ -978,10 +981,10 @@ export function SettingsPage() {
 
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
-              <span className="text-xs font-semibold text-[#5A6670]/48">进入密码（你们在一起的日期，如 1223）</span>
+              <span className="text-xs font-semibold text-[#5A6670]/72">进入密码（你们在一起的日期，如 1223）</span>
               <div className="flex gap-2">
                 <input
-                  className="min-h-10 w-full rounded-[7px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/70 px-3 text-sm text-[#5A6670] outline-none transition focus:border-[#A8C8DC] focus:bg-white disabled:opacity-50"
+                  className="min-h-11 w-full rounded-[7px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/70 px-3 text-sm text-[#5A6670] outline-none transition focus:border-[#A8C8DC] focus:bg-white disabled:opacity-50"
                   value={newEntryPassword}
                   onChange={(event) => setNewEntryPassword(event.target.value.replace(/\D/g, "").slice(0, 4))}
                   inputMode="numeric"
@@ -991,7 +994,7 @@ export function SettingsPage() {
                 />
                 <button
                   type="button"
-                  className="shrink-0 rounded-[7px] bg-[#F5DCE0] px-4 py-2 text-sm font-semibold text-[#E8B8C2] transition hover:bg-[#E8B8C2] hover:text-[#FAFBF7] disabled:opacity-50"
+                  className="shrink-0 rounded-[7px] bg-[#F5DCE0] min-h-11 px-4 py-2 text-sm font-semibold text-[#E8B8C2] transition hover:bg-[#E8B8C2] hover:text-[#FAFBF7] disabled:opacity-50"
                   onClick={() => void savePassword("site", newEntryPassword)}
                   disabled={!isAdmin || isWorking || canPersistPassword === false}
                 >
@@ -1001,10 +1004,10 @@ export function SettingsPage() {
             </div>
 
             <div className="grid gap-1.5">
-              <span className="text-xs font-semibold text-[#5A6670]/48">管理员密码（自己设置）</span>
+              <span className="text-xs font-semibold text-[#5A6670]/72">管理员密码（自己设置）</span>
               <div className="flex gap-2">
                 <input
-                  className="min-h-10 w-full rounded-[7px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/70 px-3 text-sm text-[#5A6670] outline-none transition focus:border-[#A8C8DC] focus:bg-white disabled:opacity-50"
+                  className="min-h-11 w-full rounded-[7px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/70 px-3 text-sm text-[#5A6670] outline-none transition focus:border-[#A8C8DC] focus:bg-white disabled:opacity-50"
                   value={newAdminPassword}
                   onChange={(event) => setNewAdminPassword(event.target.value)}
                   type="password"
@@ -1013,7 +1016,7 @@ export function SettingsPage() {
                 />
                 <button
                   type="button"
-                  className="shrink-0 rounded-[7px] bg-[#F5DCE0] px-4 py-2 text-sm font-semibold text-[#E8B8C2] transition hover:bg-[#E8B8C2] hover:text-[#FAFBF7] disabled:opacity-50"
+                  className="shrink-0 rounded-[7px] bg-[#F5DCE0] min-h-11 px-4 py-2 text-sm font-semibold text-[#E8B8C2] transition hover:bg-[#E8B8C2] hover:text-[#FAFBF7] disabled:opacity-50"
                   onClick={() => void savePassword("admin", newAdminPassword)}
                   disabled={!isAdmin || isWorking || canPersistPassword === false}
                 >
@@ -1027,16 +1030,16 @@ export function SettingsPage() {
         <div className="rounded-[8px] border border-[#D8DDD8]/78 bg-[#FAFBF7]/76 p-5 shadow-[0_12px_28px_rgba(90,102,112,0.06)] md:col-span-2">
           <div>
             <p className="text-sm font-semibold text-[#5A6670]">基础设置</p>
-            <p className="mt-2 text-sm leading-6 text-[#5A6670]/62">
+            <p className="mt-2 text-sm leading-6 text-[#5A6670]/72">
               标题、纪念日，以及首页“沿途天气”显示的城市，都可以在这里改成你自己的。
             </p>
           </div>
 
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <label className="grid gap-1">
-              <span className="text-xs font-semibold text-[#5A6670]/48">纪念日名称</span>
+              <span className="text-xs font-semibold text-[#5A6670]/72">纪念日名称</span>
               <input
-                className="min-h-10 rounded-[7px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/70 px-3 text-sm text-[#5A6670] outline-none transition focus:border-[#A8C8DC] focus:bg-white"
+                className="min-h-11 rounded-[7px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/70 px-3 text-sm text-[#5A6670] outline-none transition focus:border-[#A8C8DC] focus:bg-white"
                 value={anniversaryLabel}
                 placeholder={defaultAnniversaryLabel}
                 onChange={(event) => updateBasicSetting({ anniversaryLabel: event.target.value })}
@@ -1044,9 +1047,9 @@ export function SettingsPage() {
               />
             </label>
             <label className="grid gap-1">
-              <span className="text-xs font-semibold text-[#5A6670]/48">纪念日开始日期（如 2025.12.23）</span>
+              <span className="text-xs font-semibold text-[#5A6670]/72">纪念日开始日期（如 2025.12.23）</span>
               <input
-                className="min-h-10 rounded-[7px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/70 px-3 text-sm text-[#5A6670] outline-none transition focus:border-[#A8C8DC] focus:bg-white"
+                className="min-h-11 rounded-[7px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/70 px-3 text-sm text-[#5A6670] outline-none transition focus:border-[#A8C8DC] focus:bg-white"
                 value={anniversaryDate}
                 placeholder={defaultAnniversaryDate}
                 onChange={(event) => updateBasicSetting({ anniversaryDate: event.target.value })}
@@ -1056,12 +1059,12 @@ export function SettingsPage() {
           </div>
 
           <div className="mt-5">
-            <p className="text-xs font-semibold text-[#5A6670]/48">沿途天气城市（最多 {maxWeatherCities} 个）</p>
+            <p className="text-xs font-semibold text-[#5A6670]/72">沿途天气城市（最多 {maxWeatherCities} 个）</p>
             <div className="mt-2 grid gap-2 sm:grid-cols-3">
               {Array.from({ length: maxWeatherCities }).map((_, index) => (
                 <select
                   key={`weather-slot-${index}`}
-                  className="min-h-10 rounded-[7px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/70 px-3 text-sm text-[#5A6670] outline-none transition focus:border-[#A8C8DC] focus:bg-white"
+                  className="min-h-11 rounded-[7px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/70 px-3 text-sm text-[#5A6670] outline-none transition focus:border-[#A8C8DC] focus:bg-white"
                   value={weatherCityIds[index] ?? ""}
                   onChange={(event) => updateWeatherCity(index, event.target.value)}
                   disabled={!isAdmin}
@@ -1086,7 +1089,7 @@ export function SettingsPage() {
           </div>
 
           <div className="mt-5">
-            <p className="text-xs font-semibold text-[#5A6670]/48">右下角头像 logo</p>
+            <p className="text-xs font-semibold text-[#5A6670]/72">右下角头像 logo</p>
             <div className="mt-2 flex items-center gap-4">
               <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-[7px] border border-[#D8DDD8]/70 bg-white/40">
                 <LocalPrivacyImage
@@ -1099,7 +1102,7 @@ export function SettingsPage() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <label
-                  className={`cursor-pointer rounded-[7px] border border-[#D8DDD8] px-4 py-2 text-sm font-semibold text-[#5A6670]/72 transition hover:bg-white/60 ${
+                  className={`cursor-pointer inline-flex min-h-11 items-center rounded-[7px] border border-[#D8DDD8] min-h-11 px-4 py-2 text-sm font-semibold text-[#5A6670]/72 transition hover:bg-white/60 ${
                     isAdmin ? "" : "pointer-events-none opacity-50"
                   }`}
                 >
@@ -1114,7 +1117,7 @@ export function SettingsPage() {
                 </label>
                 <button
                   type="button"
-                  className="rounded-[7px] border border-[#D8DDD8] px-4 py-2 text-sm font-semibold text-[#5A6670]/64 transition hover:bg-white/60 disabled:opacity-50"
+                  className="rounded-[7px] border border-[#D8DDD8] min-h-11 px-4 py-2 text-sm font-semibold text-[#5A6670]/64 transition hover:bg-white/60 disabled:opacity-50"
                   onClick={resetCoupleLogo}
                   disabled={!isAdmin}
                 >
@@ -1129,11 +1132,11 @@ export function SettingsPage() {
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-sm font-semibold text-[#5A6670]">登录照片</p>
-              <p className="mt-2 text-sm leading-6 text-[#5A6670]/62">
+              <p className="mt-2 text-sm leading-6 text-[#5A6670]/72">
                 对应登录界面底部的 9 张照片。替换某一格后，大背景、相框和缩略图都会同步使用这一张。
               </p>
             </div>
-            <p className="text-xs font-semibold text-[#5A6670]/42">
+            <p className="text-xs font-semibold text-[#5A6670]/72">
               已自定义 {Object.keys(loginPhotos).length} / {loginPhotoSlots.length}
             </p>
           </div>
@@ -1162,18 +1165,18 @@ export function SettingsPage() {
                   </div>
                   <div className="mt-3 grid gap-2">
                     <label className="grid gap-1">
-                      <span className="text-xs font-semibold text-[#5A6670]/48">标题</span>
+                      <span className="text-xs font-semibold text-[#5A6670]/72">标题</span>
                       <input
-                        className="min-h-10 rounded-[7px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/70 px-3 text-sm font-semibold text-[#5A6670] outline-none transition focus:border-[#A8C8DC] focus:bg-white"
+                        className="min-h-11 rounded-[7px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/70 px-3 text-sm font-semibold text-[#5A6670] outline-none transition focus:border-[#A8C8DC] focus:bg-white"
                         value={titleValue}
                         onChange={(event) => updateLoginPhotoText(slot.id, "city", event.target.value)}
                         disabled={!isAdmin}
                       />
                     </label>
                     <label className="grid gap-1">
-                      <span className="text-xs font-semibold text-[#5A6670]/48">副标题</span>
+                      <span className="text-xs font-semibold text-[#5A6670]/72">副标题</span>
                       <input
-                        className="min-h-10 rounded-[7px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/70 px-3 text-sm text-[#5A6670] outline-none transition focus:border-[#A8C8DC] focus:bg-white"
+                        className="min-h-11 rounded-[7px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/70 px-3 text-sm text-[#5A6670] outline-none transition focus:border-[#A8C8DC] focus:bg-white"
                         value={labelValue}
                         onChange={(event) => updateLoginPhotoText(slot.id, "label", event.target.value)}
                         disabled={!isAdmin}
@@ -1181,12 +1184,12 @@ export function SettingsPage() {
                     </label>
                   </div>
                   <div className="mt-3 flex items-center justify-between gap-3">
-                    <p className="text-xs text-[#5A6670]/44">
+                    <p className="text-xs text-[#5A6670]/72">
                       {customPhoto || customText ? "已自定义" : "默认内容"}
                     </p>
                     <div className="flex shrink-0 gap-2">
                       <label
-                        className={`grid h-9 w-9 place-items-center rounded-[7px] border border-[#A8C8DC] text-[#A8C8DC] transition hover:bg-[#D6E8F0]/36 ${
+                        className={`grid h-11 w-11 place-items-center rounded-[7px] border border-[#A8C8DC] text-[#A8C8DC] transition hover:bg-[#D6E8F0]/36 ${
                           isWorking || !isAdmin ? "pointer-events-none opacity-45" : ""
                         }`}
                         title={`更换${slot.city}登录照片`}
@@ -1201,7 +1204,7 @@ export function SettingsPage() {
                         />
                       </label>
                       <button
-                        className="grid h-9 w-9 place-items-center rounded-[7px] border border-[#D8DDD8] text-[#5A6670]/58 transition hover:bg-white/68 disabled:opacity-35"
+                        className="grid h-11 w-11 place-items-center rounded-[7px] border border-[#D8DDD8] text-[#5A6670]/72 transition hover:bg-white/68 disabled:opacity-35"
                         type="button"
                         onClick={() => resetLoginPhoto(slot.id)}
                         disabled={isWorking || !isAdmin || !customPhoto}
@@ -1210,7 +1213,7 @@ export function SettingsPage() {
                         <Trash2 className="h-4 w-4" />
                       </button>
                       <button
-                        className="rounded-[7px] border border-[#D8DDD8] px-3 text-xs font-semibold text-[#5A6670]/58 transition hover:bg-white/68 disabled:opacity-35"
+                        className="rounded-[7px] border border-[#D8DDD8] min-h-11 px-3 text-xs font-semibold text-[#5A6670]/72 transition hover:bg-white/68 disabled:opacity-35"
                         type="button"
                         onClick={() => resetLoginPhotoText(slot.id)}
                         disabled={isWorking || !isAdmin || !customText}
@@ -1227,15 +1230,15 @@ export function SettingsPage() {
         <div className="rounded-[8px] border border-[#D8DDD8]/78 bg-[#FAFBF7]/76 p-5 shadow-[0_12px_28px_rgba(90,102,112,0.06)]">
           <p className="text-sm font-semibold text-[#5A6670]">本地回忆</p>
           <p className="mt-2 text-3xl font-semibold text-[#E8B8C2]">{memoryCount}</p>
-          <p className="mt-2 text-sm text-[#5A6670]/58">网页里新增的城市回忆数量。</p>
+          <p className="mt-2 text-sm text-[#5A6670]/72">网页里新增的城市回忆数量。</p>
         </div>
         <div className="rounded-[8px] border border-[#D8DDD8]/78 bg-[#FAFBF7]/76 p-5 shadow-[0_12px_28px_rgba(90,102,112,0.06)]">
           <p className="text-sm font-semibold text-[#5A6670]">完整备份</p>
-          <p className="mt-2 text-sm leading-6 text-[#5A6670]/62">
+          <p className="mt-2 text-sm leading-6 text-[#5A6670]/72">
             导出城市回忆、城市地标图、地点收藏、纪念日和时光宝盒。换电脑前先备份一下。
           </p>
           <button
-            className="mt-4 flex items-center gap-2 rounded-[7px] border border-[#A8C8DC] px-4 py-2 text-sm font-semibold text-[#A8C8DC] transition hover:bg-[#D6E8F0]/36"
+            className="mt-4 flex min-h-11 items-center gap-2 rounded-[7px] border border-[#A8C8DC] px-4 py-2 text-sm font-semibold text-[#A8C8DC] transition hover:bg-[#D6E8F0]/36"
             type="button"
             onClick={exportLocalData}
             disabled={isWorking || !isAdmin}
@@ -1246,7 +1249,7 @@ export function SettingsPage() {
         </div>
         <div className="rounded-[8px] border border-[#D8DDD8]/78 bg-[#FAFBF7]/76 p-5 shadow-[0_12px_28px_rgba(90,102,112,0.06)]">
           <p className="text-sm font-semibold text-[#5A6670]">导入恢复</p>
-          <p className="mt-2 text-sm leading-6 text-[#5A6670]/62">
+          <p className="mt-2 text-sm leading-6 text-[#5A6670]/72">
             选择之前导出的备份文件，会覆盖当前城市回忆，并恢复辅助页面数据。
           </p>
           <input
@@ -1258,7 +1261,7 @@ export function SettingsPage() {
             disabled={!isAdmin}
           />
           <button
-            className="mt-4 flex items-center gap-2 rounded-[7px] border border-[#E8B8C2] px-4 py-2 text-sm font-semibold text-[#E8B8C2] transition hover:bg-[#F5DCE0]/42 disabled:opacity-45"
+            className="mt-4 flex min-h-11 items-center gap-2 rounded-[7px] border border-[#E8B8C2] px-4 py-2 text-sm font-semibold text-[#E8B8C2] transition hover:bg-[#F5DCE0]/42 disabled:opacity-45"
             type="button"
             onClick={() => importInputRef.current?.click()}
             disabled={isWorking || !isAdmin}
