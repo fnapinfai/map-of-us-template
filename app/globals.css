@@ -517,12 +517,24 @@ button {
 }
 
 .login-photo-strip {
+  background: transparent;
+  overscroll-behavior-x: contain;
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
 
 .login-photo-strip::-webkit-scrollbar {
   display: none;
+}
+
+.login-photo-strip .login-mini-photo {
+  box-shadow: 0 4px 12px rgb(91 71 50 / 0.12);
+}
+
+.login-photo-strip .login-mini-photo:hover,
+.login-photo-strip .login-mini-photo.is-active {
+  transform: translateY(-3px) rotate(0deg) scale(1.02);
+  box-shadow: 0 8px 16px rgb(91 71 50 / 0.16);
 }
 
 @media (max-width: 640px) {

@@ -325,7 +325,7 @@ export default function EntryExperience() {
 
       <section className="relative z-10 grid h-full min-h-0 w-full grid-cols-1 gap-3 overflow-hidden px-4 py-4 max-sm:pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] max-sm:pt-[calc(env(safe-area-inset-top,0px)+0.75rem)] sm:px-6 lg:grid-cols-[minmax(360px,0.86fr)_minmax(520px,1.14fr)] lg:gap-5 lg:px-8">
         <motion.div
-          className="login-panel mx-auto flex min-h-0 w-full min-w-0 max-w-[400px] flex-col justify-between overflow-hidden rounded-[8px] border border-[#E1E5DF]/86 bg-[#FEFCF5]/74 p-4 shadow-[0_28px_80px_rgba(91,71,50,0.12)] backdrop-blur-xl sm:p-5 lg:mx-0 lg:max-w-none"
+          className="login-panel mx-auto flex min-h-0 w-full min-w-0 max-w-[400px] flex-col justify-between overflow-hidden rounded-[8px] border border-[#E1E5DF]/86 bg-[#FEFCF5]/74 p-4 shadow-[0_28px_80px_rgba(91,71,50,0.12)] backdrop-blur-xl max-sm:p-3.5 sm:p-5 lg:mx-0 lg:max-w-none"
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.58 }}
@@ -344,7 +344,7 @@ export default function EntryExperience() {
               </span>
             </div>
 
-            <div className="mt-5 max-sm:mt-3">
+            <div className="mt-5 max-sm:mt-1">
               <p className="text-[clamp(38px,7vw,74px)] font-semibold leading-[1.12] tracking-normal text-[#3F4B54]">
                 输入
                 <span className="block text-[#D9788F]">纪念日</span>
@@ -354,21 +354,21 @@ export default function EntryExperience() {
               </p>
             </div>
 
-            <div className="login-photo-strip mt-3 -mx-1 overflow-x-auto lg:hidden">
+            <div className="login-photo-strip mt-3 -mx-1 overflow-x-auto py-2.5 max-sm:mt-1.5 lg:hidden">
               <MiniPhotoStrip
                 activeId={activeId}
-                className="flex w-max items-end gap-2 px-1 py-1"
+                className="flex w-max items-end gap-2 px-1"
                 onSelect={setActiveId}
                 stamps={loginStamps}
               />
             </div>
 
             <motion.div
-              className="mt-5 w-full min-w-0 max-w-full rounded-[8px] border border-[#E1E5DF] bg-white/54 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.74)] max-sm:mt-3"
+              className="mt-5 w-full min-w-0 max-w-full rounded-[8px] border border-[#E1E5DF] bg-white/54 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.74)] max-sm:mt-2.5 max-sm:p-2"
               animate={status === "wrong" ? { x: [-8, 8, -6, 6, 0] } : { x: 0 }}
               transition={{ duration: 0.34 }}
             >
-              <div className="mb-3 flex items-center justify-between gap-3">
+              <div className="mb-3 flex items-center justify-between gap-3 max-sm:mb-2">
                 <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#74808A]">
                   <KeyRound className="h-4 w-4 text-[#D9788F]" />
                   纪念日暗号
@@ -387,7 +387,7 @@ export default function EntryExperience() {
                 ))}
               </div>
 
-              <div className="mt-3 grid grid-cols-[repeat(3,minmax(0,1fr))] gap-2">
+              <div className="mt-3 grid grid-cols-[repeat(3,minmax(0,1fr))] gap-2 max-sm:mt-2">
                 {keys.map((key) => (
                   <button
                     className="login-key grid h-11 place-items-center rounded-[8px] border border-[#E1E5DF] bg-[#FAFBF7]/76 text-base font-semibold text-[#3F4B54] shadow-[0_8px_18px_rgba(91,71,50,0.05)] transition hover:-translate-y-0.5 hover:border-[#F5D5DC] hover:bg-white disabled:cursor-default disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
@@ -410,7 +410,7 @@ export default function EntryExperience() {
             </motion.div>
           </div>
 
-          <div className="mt-4 flex items-center justify-between gap-3 max-sm:mt-2">
+          <div className="mt-4 flex items-center justify-between gap-3 max-sm:mt-3">
             <Link
               className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[8px] border border-[#E1E5DF] bg-white/52 px-4 text-sm font-semibold text-[#3F4B54] transition hover:-translate-y-0.5 hover:bg-white"
               href="/memories"

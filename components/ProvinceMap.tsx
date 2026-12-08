@@ -840,8 +840,8 @@ export default function ProvinceMap({
                     )}
                     {city.sprite === cityFallbackSprite ? (
                       <span
-                        className={`relative block h-8 w-8 rounded-full border-2 border-white shadow-[0_4px_12px_rgba(90,102,112,0.18)] ${
-                          city.lit ? "bg-[#DE8FA2]" : "bg-[#CFD6D2]"
+                        className={`relative block h-[18px] w-[18px] rounded-full border-2 border-white shadow-[0_2px_8px_rgba(90,102,112,0.22)] ${
+                          city.lit ? "bg-[#DE8FA2]" : "bg-[#C9D2CD]"
                         }`}
                       />
                     ) : (

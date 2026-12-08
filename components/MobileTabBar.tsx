@@ -38,8 +38,8 @@ const profileLinks = [
 const isTabBarRoute = (pathname: string | null) =>
   Boolean(pathname && (tabRoutes.has(pathname) || pathname.startsWith("/province/")));
 
-const activeTabClass = "text-[#B76A7B]";
-const inactiveTabClass = "text-[#5A6670]/72 hover:text-[#5A6670]";
+const activeTabClass = "text-[#BA566F]";
+const inactiveTabClass = "text-[#74808A] hover:text-[#3F4B54]";
 
 export default function MobileTabBar() {
   const pathname = usePathname();
@@ -117,7 +117,7 @@ export default function MobileTabBar() {
             >
               {active && (
                 <span
-                  className="absolute top-0.5 h-0.5 w-7 rounded-full bg-[#E8B8C2]"
+                  className="absolute top-0.5 h-0.5 w-7 rounded-full bg-[#DE8FA2]"
                   aria-hidden="true"
                 />
               )}
@@ -136,7 +136,7 @@ export default function MobileTabBar() {
           >
             {profileActive && (
               <span
-                className="absolute top-0.5 h-0.5 w-7 rounded-full bg-[#E8B8C2]"
+                className="absolute top-0.5 h-0.5 w-7 rounded-full bg-[#DE8FA2]"
                 aria-hidden="true"
               />
             )}
@@ -154,17 +154,17 @@ export default function MobileTabBar() {
             className="absolute inset-0 bg-[#344451]/24 backdrop-blur-[2px]"
             onClick={closeMenu}
           />
-          <div className="absolute inset-x-0 bottom-0 rounded-t-2xl border-t border-[#D8DDD8] bg-[#FAFBF7]/96 px-5 pb-[calc(var(--safe-bottom)_+_1.25rem)] pt-3 shadow-[0_-18px_48px_rgba(90,102,112,0.18)] backdrop-blur-xl">
-            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#D8DDD8]" aria-hidden="true" />
+          <div className="absolute inset-x-0 bottom-0 rounded-t-2xl border-t border-[#E1E5DF] bg-[#FAFBF7]/96 px-5 pb-[calc(var(--safe-bottom)_+_1.25rem)] pt-3 shadow-[0_-18px_48px_rgba(90,102,112,0.18)] backdrop-blur-xl">
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#E1E5DF]" aria-hidden="true" />
             <div className="flex items-center justify-between">
-              <p className="text-base font-semibold text-[#5A6670]">我的</p>
+              <p className="text-base font-semibold text-[#3F4B54]">我的</p>
               <button
                 type="button"
                 onClick={closeMenu}
                 aria-label="关闭我的菜单"
-                className="grid h-11 w-11 place-items-center rounded-full text-[#5A6670]/72 transition hover:bg-[#D6E8F0]/40"
+                className="grid h-11 w-11 place-items-center rounded-full text-[#74808A] transition hover:bg-[#F3F4EF]"
               >
-                <X className="h-5 w-5" />
+                <X className="h-5 w-5" strokeWidth={1.75} />
               </button>
             </div>
             <div className="mt-2 grid grid-cols-2 gap-2">
@@ -174,13 +174,13 @@ export default function MobileTabBar() {
                   href={href}
                   onClick={closeMenu}
                   aria-current={pathname === href ? "page" : undefined}
-                  className={`tap-feedback flex min-h-11 items-center gap-3 rounded-[10px] border px-4 py-3 text-sm font-semibold transition ${
+                  className={`tap-feedback flex min-h-11 items-center gap-3 rounded-xl border px-4 py-3 text-sm font-semibold transition ${
                     pathname === href
-                      ? "border-[#F5DCE0] bg-[#F5DCE0]/55 text-[#B76A7B]"
-                      : "border-[#D8DDD8]/70 bg-white/50 text-[#5A6670]/78 hover:border-[#F5DCE0]"
+                      ? "border-[#F5D5DC] bg-[#F5D5DC]/55 text-[#BA566F]"
+                      : "border-[#E1E5DF] bg-white/70 text-[#5A6670] hover:border-[#F5D5DC]"
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-4 w-4" strokeWidth={1.75} />
                   {label}
                 </Link>
               ))}
@@ -189,13 +189,13 @@ export default function MobileTabBar() {
               type="button"
               onClick={() => void logout()}
               disabled={loggingOut}
-              className="tap-feedback mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-[10px] border border-[#E8B8C2]/60 px-4 py-3 text-sm font-semibold text-[#B76A7B] transition hover:bg-[#F5DCE0]/40 disabled:opacity-60"
+              className="tap-feedback mx-auto mt-4 flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-semibold text-[#D9788F] transition hover:text-[#BA566F] disabled:text-[#8B959C]"
             >
-              <LogOut className="h-4 w-4" />
+              <LogOut className="h-4 w-4" strokeWidth={1.75} />
               {loggingOut ? "正在退出…" : confirmingLogout ? "再点一次，确认退出登录" : "退出登录"}
             </button>
             {confirmingLogout && !loggingOut && (
-              <p className="mt-2 text-center text-xs text-[#5A6670]/62">
+              <p className="mt-1 text-center text-xs font-medium text-[#8A959E]">
                 退出后需要重新输入进入密码
               </p>
             )}

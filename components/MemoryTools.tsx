@@ -4,6 +4,7 @@ import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   Archive,
   CalendarDays,
+  ChevronDown,
   Download,
   Heart,
   Pencil,
@@ -15,7 +16,12 @@ import {
   Upload,
 } from "lucide-react";
 import { cities } from "@/data/cities";
-import { MemoryPageShell, type MemoryNavKey } from "@/components/MemoryNav";
+import {
+  MemoryPageShell,
+  SubpageHeader,
+  type MemoryHeaderTone,
+  type MemoryNavKey,
+} from "@/components/MemoryNav";
 import {
   type LocalMemoryStore,
 } from "@/data/progress";
@@ -68,6 +74,7 @@ type ToolConfig = {
   subtitle: string;
   storageKey: string;
   kind: "favorite" | "anniversary" | "capsule";
+  tone: MemoryHeaderTone;
 };
 
 const configs = {
@@ -78,6 +85,7 @@ const configs = {
     subtitle: "先收好想一起去的地方，不点亮地图。",
     storageKey: "mapofus:favorites",
     kind: "favorite",
+    tone: "rose",
   },
   anniversary: {
     active: "anniversaries",
@@ -86,6 +94,7 @@ const configs = {
     subtitle: "把重要的日子放在这里，慢慢倒数。",
     storageKey: "mapofus:anniversaries",
     kind: "anniversary",
+    tone: "sky",
   },
   capsule: {
     active: "capsule",
@@ -94,6 +103,7 @@ const configs = {
     subtitle: "存放不一定属于某座城市的小秘密。",
     storageKey: "mapofus:capsules",
     kind: "capsule",
+    tone: "sage",
   },
 } satisfies Record<string, ToolConfig>;
 
@@ -334,146 +344,149 @@ function MemoryToolPage({ config }: Readonly<{ config: ToolConfig }>) {
 
   return (
     <MemoryPageShell active={config.active}>
-      <header className="flex flex-wrap items-start justify-between gap-5">
-        <div>
-          <div className="flex items-center gap-3">
-            <Icon className="h-8 w-8 fill-[#F5DCE0] text-[#E8B8C2]" />
-            <h1 className="text-[34px] font-semibold leading-tight text-[#5A6670]">{config.title}</h1>
-          </div>
-          <p className="mt-2 text-sm font-medium text-[#5A6670]/72">{config.subtitle}</p>
-        </div>
-        <div className="rounded-[8px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/72 px-4 py-2 text-sm font-semibold text-[#5A6670]/72 shadow-[0_8px_24px_rgba(90,102,112,0.08)] backdrop-blur">
-          {items.length} 条
-        </div>
-      </header>
+      <div className="mx-auto max-w-5xl">
+        <SubpageHeader
+          icon={Icon}
+          title={config.title}
+          subtitle={config.subtitle}
+          tone={config.tone}
+          right={
+            <span className="rounded-full border border-[#E1E5DF] bg-white/70 px-3 py-1.5 text-xs font-semibold text-[#74808A]">
+              {items.length} 条
+            </span>
+          }
+        />
 
-      <section className="mt-10 grid gap-5 lg:grid-cols-[340px_1fr]">
-        <div className="h-fit rounded-[8px] border border-[#D8DDD8]/78 bg-[#FAFBF7]/76 p-5 shadow-[0_12px_28px_rgba(90,102,112,0.06)] backdrop-blur">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-semibold text-[#5A6670]">{editingId ? "编辑" : "新增"}</p>
-            {!isAdmin && <span className="text-xs font-semibold text-[#5A6670]/72">管理员锁定</span>}
-          </div>
-          <input
-            className="mt-4 w-full rounded-[7px] border border-[#D8DDD8] bg-[#FAFBF7] px-3 py-2 text-sm outline-none transition focus:border-[#E8B8C2]"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder={config.kind === "favorite" ? "想去的地方" : "标题"}
-            disabled={!isAdmin}
-          />
-          {config.kind === "favorite" && (
-            <select
-              className="mt-3 w-full rounded-[7px] border border-[#D8DDD8] bg-[#FAFBF7] px-3 py-2 text-sm outline-none transition focus:border-[#E8B8C2]"
-              value={cityId}
-              onChange={(event) => setCityId(event.target.value)}
-              disabled={!isAdmin}
-            >
-              <optgroup label="城市">
-                {cityOptions.map((city) => (
-                  <option key={city.id} value={city.id}>
-                    {city.name}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="爬山">
-                {hikeOptions.map((city) => (
-                  <option key={city.id} value={city.id}>
-                    {city.name}
-                  </option>
-                ))}
-              </optgroup>
-            </select>
-          )}
-          {config.kind !== "favorite" && (
+        <section className="mt-8 grid gap-5 lg:grid-cols-[340px_1fr]">
+          <div className="h-fit rounded-2xl border border-[#5A6670]/10 bg-white/82 p-5 shadow-[0_14px_32px_rgba(90,102,112,0.06)] backdrop-blur">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm font-semibold text-[#3F4B54]">{editingId ? "编辑" : "新增"}</p>
+              {!isAdmin && <span className="text-xs font-semibold text-[#8A959E]">管理员锁定</span>}
+            </div>
             <input
-              className="mt-3 w-full rounded-[7px] border border-[#D8DDD8] bg-[#FAFBF7] px-3 py-2 text-sm outline-none transition focus:border-[#E8B8C2]"
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-              placeholder="2026.05.20"
-              maxLength={10}
+              className="mt-4 min-h-11 w-full rounded-xl border border-[#E1E5DF] bg-[#FAFBF7]/80 px-3 py-2 text-sm text-[#3F4B54] outline-none transition placeholder:text-[#8A959E] focus:border-[#D9788F] focus:bg-white disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder={config.kind === "favorite" ? "想去的地方" : "标题"}
               disabled={!isAdmin}
             />
-          )}
-          <textarea
-            className="mt-3 w-full resize-none rounded-[7px] border border-[#D8DDD8] bg-[#FAFBF7] px-3 py-2 text-sm leading-6 outline-none transition focus:border-[#E8B8C2]"
-            rows={4}
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            placeholder="写一点备注……"
-            disabled={!isAdmin}
-          />
-          <button
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-[7px] bg-[#F5DCE0] min-h-11 px-4 py-2.5 text-sm font-semibold text-[#E8B8C2] transition hover:bg-[#E8B8C2] hover:text-[#FAFBF7] disabled:opacity-45"
-            type="button"
-            onClick={save}
-            disabled={!isAdmin || !canSave}
-          >
-            <Plus className="h-4 w-4" />
-            {editingId ? "保存修改" : "保存"}
-          </button>
-          {editingId && (
-            <button
-              className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-[7px] px-4 py-2 text-sm font-semibold text-[#5A6670]/72 transition hover:bg-[#D8DDD8]/28 hover:text-[#5A6670]"
-              type="button"
-              onClick={resetForm}
-            >
-              取消编辑
-            </button>
-          )}
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-2">
-          {items.map((item) => {
-            const city = cities.find((candidate) => candidate.id === item.cityId);
-            const leftDays = daysUntil(item.date);
-
-            return (
-              <article
-                key={item.id}
-                className="rounded-[8px] border border-[#D8DDD8]/78 bg-[#FAFBF7]/76 p-5 shadow-[0_12px_28px_rgba(90,102,112,0.06)] backdrop-blur"
+            {config.kind === "favorite" && (
+              <select
+                className="mt-3 min-h-11 w-full rounded-xl border border-[#E1E5DF] bg-[#FAFBF7]/80 px-3 py-2 text-sm text-[#3F4B54] outline-none transition focus:border-[#D9788F] focus:bg-white disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
+                value={cityId}
+                onChange={(event) => setCityId(event.target.value)}
+                disabled={!isAdmin}
               >
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <h2 className="text-lg font-semibold text-[#5A6670]">{item.title}</h2>
-                    {city && <p className="mt-1 text-sm text-[#A8C8DC]">{city.name}</p>}
-                    {item.date && <p className="mt-1 text-sm text-[#5A6670]/72">{item.date}</p>}
+                <optgroup label="城市">
+                  {cityOptions.map((city) => (
+                    <option key={city.id} value={city.id}>
+                      {city.name}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="爬山">
+                  {hikeOptions.map((city) => (
+                    <option key={city.id} value={city.id}>
+                      {city.name}
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
+            )}
+            {config.kind !== "favorite" && (
+              <input
+                className="mt-3 min-h-11 w-full rounded-xl border border-[#E1E5DF] bg-[#FAFBF7]/80 px-3 py-2 text-sm text-[#3F4B54] outline-none transition placeholder:text-[#8A959E] focus:border-[#D9788F] focus:bg-white disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
+                value={date}
+                onChange={(event) => setDate(event.target.value)}
+                placeholder="2026.05.20"
+                maxLength={10}
+                disabled={!isAdmin}
+              />
+            )}
+            <textarea
+              className="mt-3 w-full resize-none rounded-xl border border-[#E1E5DF] bg-[#FAFBF7]/80 px-3 py-2 text-sm leading-relaxed text-[#3F4B54] outline-none transition placeholder:text-[#8A959E] focus:border-[#D9788F] focus:bg-white disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
+              rows={4}
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              placeholder="写一点备注……"
+              disabled={!isAdmin}
+            />
+            <button
+              className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-transparent bg-[#D9788F] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#C9647D] active:bg-[#BA566F] disabled:cursor-default disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
+              type="button"
+              onClick={save}
+              disabled={!isAdmin || !canSave}
+            >
+              <Plus className="h-4 w-4" />
+              {editingId ? "保存修改" : "保存"}
+            </button>
+            {editingId && (
+              <button
+                className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-[#74808A] transition hover:bg-[#F3F4EF] hover:text-[#3F4B54]"
+                type="button"
+                onClick={resetForm}
+              >
+                取消编辑
+              </button>
+            )}
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {items.map((item) => {
+              const city = cities.find((candidate) => candidate.id === item.cityId);
+              const leftDays = daysUntil(item.date);
+
+              return (
+                <article
+                  key={item.id}
+                  className="rounded-2xl border border-[#5A6670]/10 bg-white/82 p-5 shadow-[0_14px_32px_rgba(90,102,112,0.06)] backdrop-blur"
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <h2 className="truncate text-lg font-semibold text-[#3F4B54]">{item.title}</h2>
+                      {city && <p className="mt-1 text-sm font-medium text-[#4E7B96]">{city.name}</p>}
+                      {item.date && <p className="mt-1 text-sm text-[#74808A]">{item.date}</p>}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        className="grid h-11 w-11 place-items-center rounded-xl text-[#74808A] transition hover:bg-[#F3F4EF] hover:text-[#3F4B54] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
+                        type="button"
+                        onClick={() => startEdit(item)}
+                        aria-label="编辑"
+                        disabled={!isAdmin}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        className="grid h-11 w-11 place-items-center rounded-xl text-[#74808A] transition hover:bg-[#F5D5DC]/45 hover:text-[#BA566F] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
+                        type="button"
+                        onClick={() => remove(item.id)}
+                        aria-label="删除"
+                        disabled={!isAdmin}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1">
-                    <button
-                      className="grid h-11 w-11 place-items-center rounded-[6px] text-[#5A6670]/72 transition hover:bg-[#D6E8F0]/34 hover:text-[#A8C8DC]"
-                      type="button"
-                      onClick={() => startEdit(item)}
-                      aria-label="编辑"
-                      disabled={!isAdmin}
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button
-                      className="grid h-11 w-11 place-items-center rounded-[6px] text-[#5A6670]/72 transition hover:bg-[#F5DCE0]/45 hover:text-[#E8B8C2]"
-                      type="button"
-                      onClick={() => remove(item.id)}
-                      aria-label="删除"
-                      disabled={!isAdmin}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-                {leftDays !== null && (
-                  <p className="mt-3 text-sm font-semibold text-[#E8B8C2]">
-                    {leftDays >= 0 ? `还有 ${leftDays} 天` : `已经过去 ${Math.abs(leftDays)} 天`}
-                  </p>
-                )}
-                {item.note && <p className="mt-3 text-sm leading-6 text-[#5A6670]/68">{item.note}</p>}
-              </article>
-            );
-          })}
-          {items.length === 0 && (
-            <div className="rounded-[8px] border border-dashed border-[#D8DDD8] px-6 py-12 text-center text-sm text-[#5A6670]/72 md:col-span-2">
-              这里还空着，先放下第一条吧。
-            </div>
-          )}
-        </div>
-      </section>
+                  {leftDays !== null && (
+                    <p className="mt-3 text-sm font-semibold text-[#D9788F]">
+                      {leftDays >= 0 ? `还有 ${leftDays} 天` : `已经过去 ${Math.abs(leftDays)} 天`}
+                    </p>
+                  )}
+                  {item.note && (
+                    <p className="mt-3 text-sm leading-relaxed text-[#5A6670]">{item.note}</p>
+                  )}
+                </article>
+              );
+            })}
+            {items.length === 0 && (
+              <div className="rounded-2xl border border-dashed border-[#E1E5DF] px-6 py-12 text-center text-sm font-medium text-[#74808A] md:col-span-2">
+                这里还空着，先放下第一条吧。
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
     </MemoryPageShell>
   );
 }
@@ -506,6 +519,7 @@ export function SettingsPage() {
   const [newEntryPassword, setNewEntryPassword] = useState("");
   const [newAdminPassword, setNewAdminPassword] = useState("");
   const [canPersistPassword, setCanPersistPassword] = useState<boolean | null>(null);
+  const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set(["security"]));
   const importInputRef = useRef<HTMLInputElement>(null);
   const cityOptions = useMemo(
     () =>
@@ -702,9 +716,9 @@ export function SettingsPage() {
     try {
       const image = await imageFileToSettingImage(file);
       updateBasicSetting({ coupleLogo: image });
-      setStatus("头像 logo 已更新");
+      setStatus("头像图标已更新");
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "头像 logo 更新失败，请选择一张图片");
+      setStatus(error instanceof Error ? error.message : "头像图标更新失败，请选择一张图片");
     } finally {
       setIsWorking(false);
       event.target.value = "";
@@ -717,7 +731,7 @@ export function SettingsPage() {
       return;
     }
     updateBasicSetting({ coupleLogo: undefined });
-    setStatus("头像 logo 已恢复默认");
+    setStatus("头像图标已恢复默认");
   };
 
   const savePassword = async (target: "site" | "admin", value: string) => {
@@ -903,379 +917,493 @@ export function SettingsPage() {
     setStatus("管理员模式已关闭");
   };
 
+  const toggleGroup = (groupId: string) => {
+    setOpenGroups((current) => {
+      const next = new Set(current);
+      if (next.has(groupId)) next.delete(groupId);
+      else next.add(groupId);
+
+      return next;
+    });
+  };
+
+  const groupHeader = (
+    id: string,
+    title: string,
+    subtitle: string,
+    GroupIcon: typeof Settings,
+  ) => {
+    const open = openGroups.has(id);
+
+    return (
+      <button
+        className="flex min-h-14 w-full items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-white/55"
+        type="button"
+        onClick={() => toggleGroup(id)}
+        aria-expanded={open}
+      >
+        <span className="flex min-w-0 items-center gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[#D8E8F1] bg-[#EBF3F8] text-[#4E7B96]">
+            <GroupIcon className="h-5 w-5" strokeWidth={1.75} />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-base font-semibold text-[#3F4B54]">{title}</span>
+            <span className="mt-0.5 block truncate text-xs font-medium text-[#74808A]">
+              {subtitle}
+            </span>
+          </span>
+        </span>
+        <ChevronDown
+          className={`h-5 w-5 shrink-0 text-[#74808A] transition ${open ? "" : "-rotate-90"}`}
+          strokeWidth={1.75}
+        />
+      </button>
+    );
+  };
+
   return (
     <MemoryPageShell active="settings">
-      <header>
-        <div className="flex items-center gap-3">
-          <Settings className="h-8 w-8 text-[#A8C8DC]" />
-          <h1 className="text-[34px] font-semibold leading-tight text-[#5A6670]">设置</h1>
-        </div>
-        <p className="mt-2 text-sm font-medium text-[#5A6670]/72">管理本地数据和当前项目状态。</p>
-      </header>
+      <div className="mx-auto max-w-5xl">
+        <SubpageHeader
+          icon={Settings}
+          title="设置"
+          subtitle="管理密码、站点内容和本地数据备份。"
+          tone="sky"
+        />
 
-      <section className="mt-10 grid gap-4 md:grid-cols-2">
-        <div className="rounded-[8px] border border-[#D8DDD8]/78 bg-[#FAFBF7]/76 p-5 shadow-[0_12px_28px_rgba(90,102,112,0.06)] md:col-span-2">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              {isAdmin ? (
-                <ShieldCheck className="h-6 w-6 text-[#A8C8DC]" />
-              ) : (
-                <ShieldOff className="h-6 w-6 text-[#E8B8C2]" />
-              )}
-              <div>
-                <p className="text-sm font-semibold text-[#5A6670]">管理员模式</p>
-                <p className="mt-1 text-xs text-[#5A6670]/72">
-                  {isAdmin ? "已开启，可以编辑和导入数据。" : "未开启，设置改动和删除操作已锁定。"}
-                </p>
-              </div>
-            </div>
-
-            {isAdmin ? (
-              <button
-                className="rounded-[7px] border border-[#D8DDD8] min-h-11 px-4 py-2 text-sm font-semibold text-[#5A6670]/64 transition hover:bg-white/60"
-                type="button"
-                onClick={lockAdmin}
-              >
-                退出管理员
-              </button>
-            ) : (
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  className="min-h-11 w-36 rounded-[7px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/70 px-3 text-sm text-[#5A6670] outline-none transition focus:border-[#A8C8DC] focus:bg-white"
-                  value={adminCode}
-                  onChange={(event) => {
-                    setAdminCode(event.target.value);
-                    setAdminError("");
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") void unlockAdmin();
-                  }}
-                  placeholder="管理员密码"
-                  type="password"
-                />
-                <button
-                  className="rounded-[7px] bg-[#F5DCE0] min-h-11 px-4 py-2 text-sm font-semibold text-[#E8B8C2] transition hover:bg-[#E8B8C2] hover:text-[#FAFBF7]"
-                  type="button"
-                  onClick={() => void unlockAdmin()}
-                >
-                  开启
-                </button>
-                {adminError && <span className="text-xs font-semibold text-[#E8B8C2]">{adminError}</span>}
-              </div>
+        <div className="mt-8 space-y-4">
+          <section className="overflow-hidden rounded-2xl border border-[#5A6670]/10 bg-white/82 shadow-[0_14px_32px_rgba(90,102,112,0.06)] backdrop-blur">
+            {groupHeader(
+              "security",
+              "管理员与密码安全",
+              "开启管理员模式，修改进入密码与管理员密码。",
+              ShieldCheck,
             )}
-          </div>
-        </div>
-
-        <div className="rounded-[8px] border border-[#D8DDD8]/78 bg-[#FAFBF7]/76 p-5 shadow-[0_12px_28px_rgba(90,102,112,0.06)] md:col-span-2">
-          <div>
-            <p className="text-sm font-semibold text-[#5A6670]">密码设置</p>
-            <p className="mt-2 text-sm leading-6 text-[#5A6670]/72">
-              修改打开应用的进入密码和管理员密码。修改后立即生效，下次打开也用新密码。需要先开启管理员模式。
-            </p>
-            {canPersistPassword === false && (
-              <p className="mt-2 rounded-[7px] border border-[#E8B8C2]/60 bg-[#F5DCE0]/40 px-3 py-2 text-xs font-semibold leading-5 text-[#8A5A64]">
-                当前为云端部署，密码由 Vercel 环境变量管理。请前往 Vercel 后台修改 SITE_PASSWORD / ADMIN_PASSWORD 后重新部署。
-              </p>
-            )}
-          </div>
-
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-1.5">
-              <span className="text-xs font-semibold text-[#5A6670]/72">进入密码（你们在一起的日期，如 1223）</span>
-              <div className="flex gap-2">
-                <input
-                  className="min-h-11 w-full rounded-[7px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/70 px-3 text-sm text-[#5A6670] outline-none transition focus:border-[#A8C8DC] focus:bg-white disabled:opacity-50"
-                  value={newEntryPassword}
-                  onChange={(event) => setNewEntryPassword(event.target.value.replace(/\D/g, "").slice(0, 4))}
-                  inputMode="numeric"
-                  placeholder="如 1223"
-                  maxLength={4}
-                  disabled={!isAdmin}
-                />
-                <button
-                  type="button"
-                  className="shrink-0 rounded-[7px] bg-[#F5DCE0] min-h-11 px-4 py-2 text-sm font-semibold text-[#E8B8C2] transition hover:bg-[#E8B8C2] hover:text-[#FAFBF7] disabled:opacity-50"
-                  onClick={() => void savePassword("site", newEntryPassword)}
-                  disabled={!isAdmin || isWorking || canPersistPassword === false}
-                >
-                  保存
-                </button>
-              </div>
-            </div>
-
-            <div className="grid gap-1.5">
-              <span className="text-xs font-semibold text-[#5A6670]/72">管理员密码（自己设置）</span>
-              <div className="flex gap-2">
-                <input
-                  className="min-h-11 w-full rounded-[7px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/70 px-3 text-sm text-[#5A6670] outline-none transition focus:border-[#A8C8DC] focus:bg-white disabled:opacity-50"
-                  value={newAdminPassword}
-                  onChange={(event) => setNewAdminPassword(event.target.value)}
-                  type="password"
-                  placeholder="新的管理员密码"
-                  disabled={!isAdmin}
-                />
-                <button
-                  type="button"
-                  className="shrink-0 rounded-[7px] bg-[#F5DCE0] min-h-11 px-4 py-2 text-sm font-semibold text-[#E8B8C2] transition hover:bg-[#E8B8C2] hover:text-[#FAFBF7] disabled:opacity-50"
-                  onClick={() => void savePassword("admin", newAdminPassword)}
-                  disabled={!isAdmin || isWorking || canPersistPassword === false}
-                >
-                  保存
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-[8px] border border-[#D8DDD8]/78 bg-[#FAFBF7]/76 p-5 shadow-[0_12px_28px_rgba(90,102,112,0.06)] md:col-span-2">
-          <div>
-            <p className="text-sm font-semibold text-[#5A6670]">基础设置</p>
-            <p className="mt-2 text-sm leading-6 text-[#5A6670]/72">
-              标题、纪念日，以及首页“沿途天气”显示的城市，都可以在这里改成你自己的。
-            </p>
-          </div>
-
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <label className="grid gap-1">
-              <span className="text-xs font-semibold text-[#5A6670]/72">纪念日名称</span>
-              <input
-                className="min-h-11 rounded-[7px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/70 px-3 text-sm text-[#5A6670] outline-none transition focus:border-[#A8C8DC] focus:bg-white"
-                value={anniversaryLabel}
-                placeholder={defaultAnniversaryLabel}
-                onChange={(event) => updateBasicSetting({ anniversaryLabel: event.target.value })}
-                disabled={!isAdmin}
-              />
-            </label>
-            <label className="grid gap-1">
-              <span className="text-xs font-semibold text-[#5A6670]/72">纪念日开始日期（如 2025.12.23）</span>
-              <input
-                className="min-h-11 rounded-[7px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/70 px-3 text-sm text-[#5A6670] outline-none transition focus:border-[#A8C8DC] focus:bg-white"
-                value={anniversaryDate}
-                placeholder={defaultAnniversaryDate}
-                onChange={(event) => updateBasicSetting({ anniversaryDate: event.target.value })}
-                disabled={!isAdmin}
-              />
-            </label>
-          </div>
-
-          <div className="mt-5">
-            <p className="text-xs font-semibold text-[#5A6670]/72">沿途天气城市（最多 {maxWeatherCities} 个）</p>
-            <div className="mt-2 grid gap-2 sm:grid-cols-3">
-              {Array.from({ length: maxWeatherCities }).map((_, index) => (
-                <select
-                  key={`weather-slot-${index}`}
-                  className="min-h-11 rounded-[7px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/70 px-3 text-sm text-[#5A6670] outline-none transition focus:border-[#A8C8DC] focus:bg-white"
-                  value={weatherCityIds[index] ?? ""}
-                  onChange={(event) => updateWeatherCity(index, event.target.value)}
-                  disabled={!isAdmin}
-                >
-                  <optgroup label="城市">
-                    {cityOptions.map((city) => (
-                      <option key={city.id} value={city.id}>
-                        {city.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="爬山">
-                    {hikeOptions.map((city) => (
-                      <option key={city.id} value={city.id}>
-                        {city.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                </select>
-              ))}
-            </div>
-          </div>
-
-          <div className="mt-5">
-            <p className="text-xs font-semibold text-[#5A6670]/72">右下角头像 logo</p>
-            <div className="mt-2 flex items-center gap-4">
-              <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-[7px] border border-[#D8DDD8]/70 bg-white/40">
-                <LocalPrivacyImage
-                  src={coupleLogo}
-                  alt="头像 logo 预览"
-                  fill
-                  sizes="80px"
-                  className="object-contain"
-                />
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <label
-                  className={`cursor-pointer inline-flex min-h-11 items-center rounded-[7px] border border-[#D8DDD8] min-h-11 px-4 py-2 text-sm font-semibold text-[#5A6670]/72 transition hover:bg-white/60 ${
-                    isAdmin ? "" : "pointer-events-none opacity-50"
-                  }`}
-                >
-                  上传图片
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={updateCoupleLogo}
-                    disabled={!isAdmin}
-                  />
-                </label>
-                <button
-                  type="button"
-                  className="rounded-[7px] border border-[#D8DDD8] min-h-11 px-4 py-2 text-sm font-semibold text-[#5A6670]/64 transition hover:bg-white/60 disabled:opacity-50"
-                  onClick={resetCoupleLogo}
-                  disabled={!isAdmin}
-                >
-                  恢复默认
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-[8px] border border-[#D8DDD8]/78 bg-[#FAFBF7]/76 p-5 shadow-[0_12px_28px_rgba(90,102,112,0.06)] md:col-span-2">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="text-sm font-semibold text-[#5A6670]">登录照片</p>
-              <p className="mt-2 text-sm leading-6 text-[#5A6670]/72">
-                对应登录界面底部的 9 张照片。替换某一格后，大背景、相框和缩略图都会同步使用这一张。
-              </p>
-            </div>
-            <p className="text-xs font-semibold text-[#5A6670]/72">
-              已自定义 {Object.keys(loginPhotos).length} / {loginPhotoSlots.length}
-            </p>
-          </div>
-
-          <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {loginPhotoSlots.map((slot) => {
-              const customPhoto = loginPhotos[slot.id];
-              const customText = appSettings.loginPhotoTexts?.[slot.id];
-              const src = customPhoto ?? slot.fallback;
-              const titleValue = customText?.city ?? slot.city;
-              const labelValue = customText?.label ?? slot.label;
-
-              return (
-                <div
-                  className="rounded-[8px] border border-[#D8DDD8]/70 bg-white/34 p-3"
-                  key={slot.id}
-                >
-                  <div className="relative aspect-[4/3] overflow-hidden rounded-[7px] bg-[#D6E8F0]/24">
-                    <LocalPrivacyImage
-                      className="h-full w-full object-cover"
-                      src={src}
-                      alt={`${slot.city} 登录照片预览`}
-                      fill
-                      sizes="(max-width: 768px) 50vw, 260px"
-                    />
+            {openGroups.has("security") && (
+              <div className="space-y-6 border-t border-[#5A6670]/8 px-5 py-5 sm:px-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span
+                      className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border ${
+                        isAdmin
+                          ? "border-[#D9EAD3] bg-[#EAF3E7] text-[#4F7A57]"
+                          : "border-[#F5D5DC] bg-[#F5D5DC]/55 text-[#D9788F]"
+                      }`}
+                    >
+                      {isAdmin ? (
+                        <ShieldCheck className="h-5 w-5" strokeWidth={1.75} />
+                      ) : (
+                        <ShieldOff className="h-5 w-5" strokeWidth={1.75} />
+                      )}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[#3F4B54]">管理员模式</p>
+                      <p className="mt-1 text-xs font-medium leading-relaxed text-[#74808A]">
+                        {isAdmin
+                          ? "已开启，可以编辑和导入数据。"
+                          : "未开启，设置改动和删除操作已锁定。"}
+                      </p>
+                    </div>
                   </div>
-                  <div className="mt-3 grid gap-2">
-                    <label className="grid gap-1">
-                      <span className="text-xs font-semibold text-[#5A6670]/72">标题</span>
+
+                  {isAdmin ? (
+                    <button
+                      className="min-h-11 rounded-xl border border-[#E1E5DF] bg-white/70 px-4 py-2 text-sm font-semibold text-[#3F4B54] transition hover:bg-white"
+                      type="button"
+                      onClick={lockAdmin}
+                    >
+                      退出管理员
+                    </button>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2">
                       <input
-                        className="min-h-11 rounded-[7px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/70 px-3 text-sm font-semibold text-[#5A6670] outline-none transition focus:border-[#A8C8DC] focus:bg-white"
-                        value={titleValue}
-                        onChange={(event) => updateLoginPhotoText(slot.id, "city", event.target.value)}
-                        disabled={!isAdmin}
+                        className="min-h-11 w-40 rounded-xl border border-[#E1E5DF] bg-[#FAFBF7]/80 px-3 text-sm text-[#3F4B54] outline-none transition placeholder:text-[#8A959E] focus:border-[#D9788F] focus:bg-white"
+                        value={adminCode}
+                        onChange={(event) => {
+                          setAdminCode(event.target.value);
+                          setAdminError("");
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" && adminCode.trim()) void unlockAdmin();
+                        }}
+                        placeholder="管理员密码"
+                        type="password"
                       />
-                    </label>
-                    <label className="grid gap-1">
-                      <span className="text-xs font-semibold text-[#5A6670]/72">副标题</span>
-                      <input
-                        className="min-h-11 rounded-[7px] border border-[#D8DDD8]/80 bg-[#FAFBF7]/70 px-3 text-sm text-[#5A6670] outline-none transition focus:border-[#A8C8DC] focus:bg-white"
-                        value={labelValue}
-                        onChange={(event) => updateLoginPhotoText(slot.id, "label", event.target.value)}
-                        disabled={!isAdmin}
-                      />
-                    </label>
-                  </div>
-                  <div className="mt-3 flex items-center justify-between gap-3">
-                    <p className="text-xs text-[#5A6670]/72">
-                      {customPhoto || customText ? "已自定义" : "默认内容"}
+                      <button
+                        className="min-h-11 rounded-xl border border-transparent bg-[#D9788F] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#C9647D] active:bg-[#BA566F] disabled:cursor-default disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
+                        type="button"
+                        onClick={() => void unlockAdmin()}
+                        disabled={!adminCode.trim()}
+                      >
+                        开启
+                      </button>
+                      {adminError && (
+                        <span className="text-xs font-semibold text-[#BA566F]">{adminError}</span>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="border-t border-[#5A6670]/8 pt-6">
+                  <p className="text-sm font-semibold text-[#3F4B54]">密码设置</p>
+                  <p className="mt-2 text-sm leading-relaxed text-[#74808A]">
+                    修改打开应用的进入密码和管理员密码。修改后立即生效，下次打开也用新密码。需要先开启管理员模式。
+                  </p>
+                  {canPersistPassword === false && (
+                    <p className="mt-3 rounded-xl border border-[#F5D5DC] bg-[#F5D5DC]/35 px-3 py-2 text-xs font-semibold leading-relaxed text-[#8A5A64]">
+                      当前为云端部署，密码由 Vercel 环境变量管理。请前往 Vercel 后台修改
+                      SITE_PASSWORD / ADMIN_PASSWORD 后重新部署。
                     </p>
-                    <div className="flex shrink-0 gap-2">
-                      <label
-                        className={`grid h-11 w-11 place-items-center rounded-[7px] border border-[#A8C8DC] text-[#A8C8DC] transition hover:bg-[#D6E8F0]/36 ${
-                          isWorking || !isAdmin ? "pointer-events-none opacity-45" : ""
-                        }`}
-                        title={`更换${slot.city}登录照片`}
-                      >
-                        <Upload className="h-4 w-4" />
+                  )}
+
+                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                    <div className="grid gap-1.5">
+                      <span className="text-xs font-semibold text-[#74808A]">
+                        进入密码（你们在一起的日期，如 1223）
+                      </span>
+                      <div className="flex gap-2">
                         <input
-                          className="hidden"
-                          type="file"
-                          accept="image/*"
-                          onChange={(event) => updateLoginPhoto(slot.id, event)}
-                          disabled={isWorking || !isAdmin}
+                          className="min-h-11 w-full rounded-xl border border-[#E1E5DF] bg-[#FAFBF7]/80 px-3 text-sm text-[#3F4B54] outline-none transition placeholder:text-[#8A959E] focus:border-[#D9788F] focus:bg-white disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
+                          value={newEntryPassword}
+                          onChange={(event) =>
+                            setNewEntryPassword(event.target.value.replace(/\D/g, "").slice(0, 4))
+                          }
+                          inputMode="numeric"
+                          placeholder="如 1223"
+                          maxLength={4}
+                          disabled={!isAdmin}
                         />
-                      </label>
-                      <button
-                        className="grid h-11 w-11 place-items-center rounded-[7px] border border-[#D8DDD8] text-[#5A6670]/72 transition hover:bg-white/68 disabled:opacity-35"
-                        type="button"
-                        onClick={() => resetLoginPhoto(slot.id)}
-                        disabled={isWorking || !isAdmin || !customPhoto}
-                        title={`恢复${slot.city}默认照片`}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                      <button
-                        className="rounded-[7px] border border-[#D8DDD8] min-h-11 px-3 text-xs font-semibold text-[#5A6670]/72 transition hover:bg-white/68 disabled:opacity-35"
-                        type="button"
-                        onClick={() => resetLoginPhotoText(slot.id)}
-                        disabled={isWorking || !isAdmin || !customText}
-                      >
-                        文字
-                      </button>
+                        <button
+                          type="button"
+                          className="shrink-0 rounded-xl border border-transparent bg-[#D9788F] min-h-11 px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#C9647D] active:bg-[#BA566F] disabled:cursor-default disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
+                          onClick={() => void savePassword("site", newEntryPassword)}
+                          disabled={!isAdmin || isWorking || canPersistPassword === false}
+                        >
+                          保存
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid gap-1.5">
+                      <span className="text-xs font-semibold text-[#74808A]">
+                        管理员密码（自己设置）
+                      </span>
+                      <div className="flex gap-2">
+                        <input
+                          className="min-h-11 w-full rounded-xl border border-[#E1E5DF] bg-[#FAFBF7]/80 px-3 text-sm text-[#3F4B54] outline-none transition placeholder:text-[#8A959E] focus:border-[#D9788F] focus:bg-white disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
+                          value={newAdminPassword}
+                          onChange={(event) => setNewAdminPassword(event.target.value)}
+                          type="password"
+                          placeholder="新的管理员密码"
+                          disabled={!isAdmin}
+                        />
+                        <button
+                          type="button"
+                          className="shrink-0 rounded-xl border border-transparent bg-[#D9788F] min-h-11 px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#C9647D] active:bg-[#BA566F] disabled:cursor-default disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
+                          onClick={() => void savePassword("admin", newAdminPassword)}
+                          disabled={!isAdmin || isWorking || canPersistPassword === false}
+                        >
+                          保存
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
-              );
-            })}
-          </div>
+              </div>
+            )}
+          </section>
+
+          <section className="overflow-hidden rounded-2xl border border-[#5A6670]/10 bg-white/82 shadow-[0_14px_32px_rgba(90,102,112,0.06)] backdrop-blur">
+            {groupHeader(
+              "site",
+              "站点与天气基础设置",
+              "纪念日、天气城市、头像图标与登录照片。",
+              Settings,
+            )}
+            {openGroups.has("site") && (
+              <div className="space-y-6 border-t border-[#5A6670]/8 px-5 py-5 sm:px-6">
+                <div>
+                  <p className="text-sm font-semibold text-[#3F4B54]">基础设置</p>
+                  <p className="mt-2 text-sm leading-relaxed text-[#74808A]">
+                    标题、纪念日，以及首页“沿途天气”显示的城市，都可以在这里改成你自己的。
+                  </p>
+
+                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                    <label className="grid gap-1">
+                      <span className="text-xs font-semibold text-[#74808A]">纪念日名称</span>
+                      <input
+                        className="min-h-11 rounded-xl border border-[#E1E5DF] bg-[#FAFBF7]/80 px-3 text-sm text-[#3F4B54] outline-none transition placeholder:text-[#8A959E] focus:border-[#D9788F] focus:bg-white disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
+                        value={anniversaryLabel}
+                        placeholder={defaultAnniversaryLabel}
+                        onChange={(event) =>
+                          updateBasicSetting({ anniversaryLabel: event.target.value })
+                        }
+                        disabled={!isAdmin}
+                      />
+                    </label>
+                    <label className="grid gap-1">
+                      <span className="text-xs font-semibold text-[#74808A]">
+                        纪念日开始日期（如 2025.12.23）
+                      </span>
+                      <input
+                        className="min-h-11 rounded-xl border border-[#E1E5DF] bg-[#FAFBF7]/80 px-3 text-sm text-[#3F4B54] outline-none transition placeholder:text-[#8A959E] focus:border-[#D9788F] focus:bg-white disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
+                        value={anniversaryDate}
+                        placeholder={defaultAnniversaryDate}
+                        onChange={(event) =>
+                          updateBasicSetting({ anniversaryDate: event.target.value })
+                        }
+                        disabled={!isAdmin}
+                      />
+                    </label>
+                  </div>
+
+                  <div className="mt-4">
+                    <p className="text-xs font-semibold text-[#74808A]">
+                      沿途天气城市（最多 {maxWeatherCities} 个）
+                    </p>
+                    <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                      {Array.from({ length: maxWeatherCities }).map((_, index) => (
+                        <select
+                          key={`weather-slot-${index}`}
+                          className="min-h-11 rounded-xl border border-[#E1E5DF] bg-[#FAFBF7]/80 px-3 text-sm text-[#3F4B54] outline-none transition focus:border-[#D9788F] focus:bg-white disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
+                          value={weatherCityIds[index] ?? ""}
+                          onChange={(event) => updateWeatherCity(index, event.target.value)}
+                          disabled={!isAdmin}
+                        >
+                          <optgroup label="城市">
+                            {cityOptions.map((city) => (
+                              <option key={city.id} value={city.id}>
+                                {city.name}
+                              </option>
+                            ))}
+                          </optgroup>
+                          <optgroup label="爬山">
+                            {hikeOptions.map((city) => (
+                              <option key={city.id} value={city.id}>
+                                {city.name}
+                              </option>
+                            ))}
+                          </optgroup>
+                        </select>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="mt-4">
+                    <p className="text-xs font-semibold text-[#74808A]">右下角头像图标</p>
+                    <div className="mt-2 flex items-center gap-4">
+                      <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-[#E1E5DF] bg-white/60">
+                        <LocalPrivacyImage
+                          src={coupleLogo}
+                          alt="头像图标预览"
+                          fill
+                          sizes="80px"
+                          className="object-contain"
+                        />
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label
+                          className={`inline-flex min-h-11 cursor-pointer items-center rounded-xl border px-4 py-2 text-sm font-semibold transition ${
+                            isAdmin
+                              ? "border-[#E1E5DF] bg-white/70 text-[#3F4B54] hover:bg-white"
+                              : "pointer-events-none border-[#E1E5DF] bg-[#EFF1ED] text-[#8B959C]"
+                          }`}
+                        >
+                          上传图片
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={updateCoupleLogo}
+                            disabled={!isAdmin}
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          className="rounded-xl border border-[#E1E5DF] bg-white/70 min-h-11 px-4 py-2 text-sm font-semibold text-[#3F4B54] transition hover:bg-white disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
+                          onClick={resetCoupleLogo}
+                          disabled={!isAdmin}
+                        >
+                          恢复默认
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-t border-[#5A6670]/8 pt-6">
+                  <div className="flex flex-wrap items-end justify-between gap-4">
+                    <div>
+                      <p className="text-sm font-semibold text-[#3F4B54]">登录照片</p>
+                      <p className="mt-2 text-sm leading-relaxed text-[#74808A]">
+                        对应登录界面底部的 9 张照片。替换某一格后，大背景、相框和缩略图都会同步使用这一张。
+                      </p>
+                    </div>
+                    <p className="text-xs font-semibold text-[#74808A]">
+                      已自定义 {Object.keys(loginPhotos).length} / {loginPhotoSlots.length}
+                    </p>
+                  </div>
+
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {loginPhotoSlots.map((slot) => {
+                      const customPhoto = loginPhotos[slot.id];
+                      const customText = appSettings.loginPhotoTexts?.[slot.id];
+                      const src = customPhoto ?? slot.fallback;
+                      const titleValue = customText?.city ?? slot.city;
+                      const labelValue = customText?.label ?? slot.label;
+
+                      return (
+                        <div className="rounded-xl bg-[#F7F8F4] p-3" key={slot.id}>
+                          <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-[#E8F1F6]">
+                            <LocalPrivacyImage
+                              className="h-full w-full object-cover"
+                              src={src}
+                              alt={`${slot.city} 登录照片预览`}
+                              fill
+                              sizes="(max-width: 768px) 50vw, 260px"
+                            />
+                          </div>
+                          <div className="mt-3 grid gap-2">
+                            <label className="grid gap-1">
+                              <span className="text-xs font-semibold text-[#74808A]">标题</span>
+                              <input
+                                className="min-h-11 rounded-xl border border-[#E1E5DF] bg-white/80 px-3 text-sm font-semibold text-[#3F4B54] outline-none transition focus:border-[#D9788F] focus:bg-white disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
+                                value={titleValue}
+                                onChange={(event) =>
+                                  updateLoginPhotoText(slot.id, "city", event.target.value)
+                                }
+                                disabled={!isAdmin}
+                              />
+                            </label>
+                            <label className="grid gap-1">
+                              <span className="text-xs font-semibold text-[#74808A]">副标题</span>
+                              <input
+                                className="min-h-11 rounded-xl border border-[#E1E5DF] bg-white/80 px-3 text-sm text-[#3F4B54] outline-none transition focus:border-[#D9788F] focus:bg-white disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
+                                value={labelValue}
+                                onChange={(event) =>
+                                  updateLoginPhotoText(slot.id, "label", event.target.value)
+                                }
+                                disabled={!isAdmin}
+                              />
+                            </label>
+                          </div>
+                          <div className="mt-3 flex items-center justify-between gap-3">
+                            <p className="text-xs font-medium text-[#74808A]">
+                              {customPhoto || customText ? "已自定义" : "默认内容"}
+                            </p>
+                            <div className="flex shrink-0 gap-2">
+                              <label
+                                className={`grid h-11 w-11 place-items-center rounded-xl border transition ${
+                                  isWorking || !isAdmin
+                                    ? "pointer-events-none border-[#E1E5DF] bg-[#EFF1ED] text-[#8B959C]"
+                                    : "border-[#E1E5DF] bg-white/80 text-[#3F4B54] hover:bg-white"
+                                }`}
+                                title={`更换${slot.city}登录照片`}
+                              >
+                                <Upload className="h-4 w-4" />
+                                <input
+                                  className="hidden"
+                                  type="file"
+                                  accept="image/*"
+                                  onChange={(event) => updateLoginPhoto(slot.id, event)}
+                                  disabled={isWorking || !isAdmin}
+                                />
+                              </label>
+                              <button
+                                className="grid h-11 w-11 place-items-center rounded-xl border border-[#E1E5DF] bg-white/80 text-[#74808A] transition hover:bg-white disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
+                                type="button"
+                                onClick={() => resetLoginPhoto(slot.id)}
+                                disabled={isWorking || !isAdmin || !customPhoto}
+                                title={`恢复${slot.city}默认照片`}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                              <button
+                                className="min-h-11 rounded-xl border border-[#E1E5DF] bg-white/80 px-3 text-xs font-semibold text-[#3F4B54] transition hover:bg-white disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
+                                type="button"
+                                onClick={() => resetLoginPhotoText(slot.id)}
+                                disabled={isWorking || !isAdmin || !customText}
+                              >
+                                文字
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+
+          <section className="overflow-hidden rounded-2xl border border-[#5A6670]/10 bg-white/82 shadow-[0_14px_32px_rgba(90,102,112,0.06)] backdrop-blur">
+            {groupHeader(
+              "data",
+              "数据管理与项目状态",
+              "查看本地回忆，导出或导入完整备份。",
+              Archive,
+            )}
+            {openGroups.has("data") && (
+              <div className="border-t border-[#5A6670]/8 px-5 py-5 sm:px-6">
+                <div className="grid gap-4 md:grid-cols-3">
+                  <div className="rounded-xl bg-[#F7F8F4] p-4">
+                    <p className="text-sm font-semibold text-[#3F4B54]">本地回忆</p>
+                    <p className="mt-2 text-3xl font-bold text-[#D9788F]">{memoryCount}</p>
+                    <p className="mt-1 text-xs font-medium leading-relaxed text-[#74808A]">
+                      网页里新增的城市回忆数量。
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-[#F7F8F4] p-4">
+                    <p className="text-sm font-semibold text-[#3F4B54]">完整备份</p>
+                    <p className="mt-2 text-xs font-medium leading-relaxed text-[#74808A]">
+                      导出城市回忆、城市地标图、地点收藏、纪念日和时光宝盒。换电脑前先备份一下。
+                    </p>
+                    <button
+                      className="mt-4 flex min-h-11 items-center gap-2 rounded-xl border border-transparent bg-[#D9788F] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#C9647D] active:bg-[#BA566F] disabled:cursor-default disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
+                      type="button"
+                      onClick={exportLocalData}
+                      disabled={isWorking || !isAdmin}
+                    >
+                      <Download className="h-4 w-4" />
+                      导出备份
+                    </button>
+                  </div>
+                  <div className="rounded-xl bg-[#F7F8F4] p-4">
+                    <p className="text-sm font-semibold text-[#3F4B54]">导入恢复</p>
+                    <p className="mt-2 text-xs font-medium leading-relaxed text-[#74808A]">
+                      选择之前导出的备份文件，会覆盖当前城市回忆，并恢复辅助页面数据。
+                    </p>
+                    <input
+                      ref={importInputRef}
+                      className="hidden"
+                      type="file"
+                      accept="application/json,.json"
+                      onChange={importLocalData}
+                      disabled={!isAdmin}
+                    />
+                    <button
+                      className="mt-4 flex min-h-11 items-center gap-2 rounded-xl border border-[#E1E5DF] bg-white/80 px-4 py-2 text-sm font-semibold text-[#3F4B54] transition hover:bg-white disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
+                      type="button"
+                      onClick={() => importInputRef.current?.click()}
+                      disabled={isWorking || !isAdmin}
+                    >
+                      <Upload className="h-4 w-4" />
+                      导入备份
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
         </div>
-        <div className="rounded-[8px] border border-[#D8DDD8]/78 bg-[#FAFBF7]/76 p-5 shadow-[0_12px_28px_rgba(90,102,112,0.06)]">
-          <p className="text-sm font-semibold text-[#5A6670]">本地回忆</p>
-          <p className="mt-2 text-3xl font-semibold text-[#E8B8C2]">{memoryCount}</p>
-          <p className="mt-2 text-sm text-[#5A6670]/72">网页里新增的城市回忆数量。</p>
-        </div>
-        <div className="rounded-[8px] border border-[#D8DDD8]/78 bg-[#FAFBF7]/76 p-5 shadow-[0_12px_28px_rgba(90,102,112,0.06)]">
-          <p className="text-sm font-semibold text-[#5A6670]">完整备份</p>
-          <p className="mt-2 text-sm leading-6 text-[#5A6670]/72">
-            导出城市回忆、城市地标图、地点收藏、纪念日和时光宝盒。换电脑前先备份一下。
+
+        {status && (
+          <p className="mt-5 rounded-xl border border-[#E1E5DF] bg-white/70 px-4 py-3 text-sm leading-relaxed text-[#5A6670]">
+            {status}
           </p>
-          <button
-            className="mt-4 flex min-h-11 items-center gap-2 rounded-[7px] border border-[#A8C8DC] px-4 py-2 text-sm font-semibold text-[#A8C8DC] transition hover:bg-[#D6E8F0]/36"
-            type="button"
-            onClick={exportLocalData}
-            disabled={isWorking || !isAdmin}
-          >
-            <Download className="h-4 w-4" />
-            导出备份
-          </button>
-        </div>
-        <div className="rounded-[8px] border border-[#D8DDD8]/78 bg-[#FAFBF7]/76 p-5 shadow-[0_12px_28px_rgba(90,102,112,0.06)]">
-          <p className="text-sm font-semibold text-[#5A6670]">导入恢复</p>
-          <p className="mt-2 text-sm leading-6 text-[#5A6670]/72">
-            选择之前导出的备份文件，会覆盖当前城市回忆，并恢复辅助页面数据。
-          </p>
-          <input
-            ref={importInputRef}
-            className="hidden"
-            type="file"
-            accept="application/json,.json"
-            onChange={importLocalData}
-            disabled={!isAdmin}
-          />
-          <button
-            className="mt-4 flex min-h-11 items-center gap-2 rounded-[7px] border border-[#E8B8C2] px-4 py-2 text-sm font-semibold text-[#E8B8C2] transition hover:bg-[#F5DCE0]/42 disabled:opacity-45"
-            type="button"
-            onClick={() => importInputRef.current?.click()}
-            disabled={isWorking || !isAdmin}
-          >
-            <Upload className="h-4 w-4" />
-            导入备份
-          </button>
-        </div>
-      </section>
-      {status && (
-        <p className="mt-5 rounded-[8px] border border-[#D8DDD8]/78 bg-[#FAFBF7]/72 px-4 py-3 text-sm text-[#5A6670]/66">
-          {status}
-        </p>
-      )}
+        )}
+      </div>
     </MemoryPageShell>
   );
 }

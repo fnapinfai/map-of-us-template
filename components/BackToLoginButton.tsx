@@ -29,9 +29,9 @@ export default function BackToLoginButton() {
       onClick={backToLogin}
       disabled={working}
       aria-label="返回密码页"
-      className="tap-feedback flex min-h-11 items-center gap-2 rounded-full border border-[#D8DDD8]/85 bg-[#FAFBF7]/82 px-4 py-2 text-sm font-semibold text-[#5A6670]/72 shadow-[0_10px_24px_rgba(90,102,112,0.08)] backdrop-blur transition hover:border-[#F5DCE0] hover:text-[#5A6670] disabled:opacity-50"
+      className="tap-feedback flex min-h-11 items-center gap-2 rounded-full border border-[#D8DDD8]/85 bg-[#FAFBF7]/82 px-4 py-2 text-sm font-semibold text-[#5A6670]/72 shadow-[0_10px_24px_rgba(90,102,112,0.08)] backdrop-blur transition hover:border-[#F5DCE0] hover:text-[#5A6670] disabled:border-[#E1E5DF] disabled:bg-[#EFF1ED] disabled:text-[#8B959C]"
     >
-      <Lock className="h-4 w-4 text-[#A8C8DC]" />
+      <Lock className="h-4 w-4 text-[#A8C8DC]" strokeWidth={1.75} />
       返回密码页
     </button>
   );
