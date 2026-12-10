@@ -11,6 +11,7 @@ import {
   provinceIdOf,
 } from "@/lib/geo";
 import type { City } from "@/data/cities";
+import type { AncientTrail } from "@/data/trails";
 import type { CityPoint, MapPath, ProvinceMapBounds, ProvinceMapPath } from "@/lib/mapTypes";
 
 const round = (value: number) => Number(value.toFixed(3));
@@ -42,14 +43,35 @@ export function getDashLinePath(width = 116, height = 162, padding = 12): string
   return makePath(projection)(dashLineFeature as never) ?? "";
 }
 
+export type GeoPointInput = Pick<AncientTrail, "id" | "lng" | "lat">;
+
+export function getProvinceTrailPoints(
+  provinceId: string,
+  provinceTrails: ReadonlyArray<GeoPointInput>,
+  width = 1120,
+  height = 760,
+): Record<string, CityPoint> {
+  const projection = makeProjectionForProvince(provinceId, width, height, 88);
+  const trailPoints: Record<string, CityPoint> = {};
+
+  for (const trail of provinceTrails) {
+    const [x, y] = projection([trail.lng, trail.lat]) ?? [width / 2, height / 2];
+    trailPoints[trail.id] = [round(x), round(y)];
+  }
+
+  return trailPoints;
+}
+
 export function getProvinceMapData(
   provinceId: string,
   provinceCities: City[],
   width = 1120,
   height = 760,
+  provinceTrails: ReadonlyArray<GeoPointInput> = [],
 ): {
   paths: ProvinceMapPath[];
   cityPoints: Record<string, CityPoint>;
+  trailPoints: Record<string, CityPoint>;
   bounds: ProvinceMapBounds;
 } {
   const projection = makeProjectionForProvince(provinceId, width, height, 88);
@@ -72,6 +94,13 @@ export function getProvinceMapData(
     cityPoints[city.id] = [round(x), round(y)];
   }
 
+  const trailPoints: Record<string, CityPoint> = {};
+
+  for (const trail of provinceTrails) {
+    const [x, y] = projection([trail.lng, trail.lat]) ?? [width / 2, height / 2];
+    trailPoints[trail.id] = [round(x), round(y)];
+  }
+
   const activeFeature = featureOfProvince(provinceId);
   const rawBounds = activeFeature
     ? path.bounds(activeFeature as never)
@@ -84,6 +113,7 @@ export function getProvinceMapData(
   return {
     paths,
     cityPoints,
+    trailPoints,
     bounds: {
       x: round(x0),
       y: round(y0),

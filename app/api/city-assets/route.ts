@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { cities } from "@/data/cities";
+import { findMemoryPlaceById } from "@/data/trails";
 import {
   assertWritableStorageConfigured,
   deleteStoredAssets,
@@ -36,7 +36,7 @@ function normalizeCityAssetStore(value: unknown): CityAssetStore {
 
   return Object.fromEntries(
     Object.entries(value).filter(([cityId, image]) =>
-      cities.some((city) => city.id === cityId) && typeof image === "string" && isAllowedImage(image),
+      Boolean(findMemoryPlaceById(cityId)) && typeof image === "string" && isAllowedImage(image),
     ),
   ) as CityAssetStore;
 }
@@ -67,7 +67,7 @@ function parseCityAssetPayload(payload: unknown): ParseResult<{ cityId: string; 
   const cityId = payload.cityId;
   const image = payload.image;
 
-  if (typeof cityId !== "string" || typeof image !== "string" || !cities.some((city) => city.id === cityId)) {
+  if (typeof cityId !== "string" || typeof image !== "string" || !findMemoryPlaceById(cityId)) {
     return { ok: false, status: 400, error: "城市地标数据格式不正确" };
   }
 
@@ -78,7 +78,7 @@ function parseCityAssetPayload(payload: unknown): ParseResult<{ cityId: string; 
 }
 
 function parseCityPayload(payload: unknown): ParseResult<{ cityId: string }> {
-  if (!isRecord(payload) || typeof payload.cityId !== "string" || !cities.some((city) => city.id === payload.cityId)) {
+  if (!isRecord(payload) || typeof payload.cityId !== "string" || !findMemoryPlaceById(payload.cityId)) {
     return { ok: false, status: 400, error: "城市地标数据格式不正确" };
   }
 

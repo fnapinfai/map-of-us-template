@@ -1,12 +1,13 @@
 import { hikingSpots, type HikingTheme } from "@/data/hiking";
 
-export type CityKind = "city" | "hike";
+export type CityKind = "city" | "hike" | "trail";
 
 export interface City {
   id: string;
   name: string;
   nameEn: string;
   provinceId: string;
+  cityId?: string;
   landmark: string;
   lng: number;
   lat: number;
@@ -513,12 +514,21 @@ const cityData = [
   { id: "macau", name: "澳门", nameEn: "Macau", provinceId: "macau", landmark: "大三巴", lng: 113.549, lat: 22.198 },
 ] satisfies Array<Omit<City, "sprite" | "visited">>;
 
+export const adminCities: City[] = cityData.map((city) => ({
+  ...city,
+  sprite: citySpriteIds.has(city.id) ? `/sprites/cities/${city.id}.png` : cityFallbackSprite,
+  visited: initialVisitedCityIds.has(city.id),
+}));
+
+const adminCityById = new Map(adminCities.map((city) => [city.id, city]));
+
+export const getAdminCityById = (id: string): City | undefined => adminCityById.get(id);
+
+export const getAdminCitiesByProvince = (provinceId: string): City[] =>
+  adminCities.filter((city) => city.provinceId === provinceId);
+
 export const cities: City[] = [
-  ...cityData.map((city) => ({
-    ...city,
-    sprite: citySpriteIds.has(city.id) ? `/sprites/cities/${city.id}.png` : cityFallbackSprite,
-    visited: initialVisitedCityIds.has(city.id),
-  })),
+  ...adminCities,
   ...hikingSpots.map((spot) => ({
     ...spot,
     sprite: `/sprites/icons/${spot.theme ? hikingSpriteByTheme[spot.theme] : "mountain"}${hikingVariantOf(spot.id)}.svg`,

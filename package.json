@@ -9,6 +9,7 @@
     "dev:keepalive": "bash scripts/dev-keepalive.sh",
     "dev:daemon": "bash scripts/start-dev-daemon.sh",
     "build": "next build",
+    "build:trails": "node scripts/build-trails-data.mjs",
     "desktop:prepare": "npm run build && node scripts/prepare-standalone.mjs",
     "preview": "next start",
     "start": "next start",

@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { readFile } from "fs/promises";
 import { NextResponse, type NextRequest } from "next/server";
-import { cities } from "@/data/cities";
+import { findMemoryPlaceById } from "@/data/trails";
 import type { Memory } from "@/data/memories";
 import {
   assertWritableStorageConfigured,
@@ -102,7 +102,7 @@ const parseIncomingPhotos = (value: unknown): ParseResult<string[]> => {
 };
 
 function normalizeStoredMemory(cityId: string, value: unknown): Memory[] {
-  const city = cities.find((candidate) => candidate.id === cityId);
+  const city = findMemoryPlaceById(cityId);
   if (!city) return [];
 
   const entries = Array.isArray(value) ? value : [value];
@@ -224,7 +224,7 @@ function parseMemoryPayload(payload: unknown): ParseResult<Memory> {
     if (!validation.ok) return validation;
   }
 
-  const city = cities.find((candidate) => candidate.id === cityId);
+  const city = findMemoryPlaceById(cityId);
   const trimmedDate = date.trim();
   const trimmedText = text.trim();
   const normalizedDate = normalizeMemoryDate(trimmedDate);
@@ -308,7 +308,7 @@ function parseEditPayload(payload: unknown): ParseResult<{
   const imageValidation = validateImageValue(image);
   if (!imageValidation.ok) return imageValidation;
 
-  const city = cities.find((candidate) => candidate.id === cityId);
+  const city = findMemoryPlaceById(cityId);
   const trimmedDate = date.trim();
   const trimmedText = text.trim();
   const normalizedDate = normalizeMemoryDate(trimmedDate);

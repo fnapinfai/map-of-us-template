@@ -1,3 +1,5 @@
+import { HIKE_CITY_ID_BY_HIKE_ID } from "@/data/trails/generated";
+
 export type HikingTheme =
   | "snow"
   | "desert"
@@ -31,6 +33,7 @@ export interface HikingSpot {
   name: string;
   nameEn: string;
   provinceId: string;
+  cityId: string;
   landmark: string;
   lng: number;
   lat: number;
@@ -38,7 +41,7 @@ export interface HikingSpot {
   elevation?: number;
 }
 
-export const hikingSpots: HikingSpot[] = [
+const rawHikingSpots: Array<Omit<HikingSpot, "cityId">> = [
   { id: "hike-xiangshan", name: "香山", nameEn: "Xiangshan", provinceId: "beijing", landmark: "红叶 · 鬼见愁", lng: 116.19, lat: 39.99, theme: "forest", elevation: 575 },
   { id: "hike-lingshan-bj", name: "灵山", nameEn: "Lingshan", provinceId: "beijing", landmark: "北京最高峰 · 高山草甸", lng: 115.55, lat: 40.02, theme: "grassland", elevation: 2303 },
   { id: "hike-haituoshan", name: "海坨山", nameEn: "Haituo Mountain", provinceId: "beijing", landmark: "露营 · 云海", lng: 115.88, lat: 40.52, theme: "grassland", elevation: 2241 },
@@ -412,3 +415,8 @@ export const hikingSpots: HikingSpot[] = [
   { id: "hike-xiwangyangshan", name: "西望洋山", nameEn: "Penha Hill", provinceId: "macau", landmark: "西望洋圣堂", lng: 113.54, lat: 22.19, theme: "temple", elevation: 62 },
   { id: "hike-luhuanshan", name: "路环山", nameEn: "Coloane Hill", provinceId: "macau", landmark: "叠石塘山", lng: 113.56, lat: 22.12, theme: "forest", elevation: 172 },
 ];
+
+export const hikingSpots: HikingSpot[] = rawHikingSpots.map((spot) => ({
+  ...spot,
+  cityId: HIKE_CITY_ID_BY_HIKE_ID[spot.id],
+}));
