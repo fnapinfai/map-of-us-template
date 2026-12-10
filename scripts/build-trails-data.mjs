@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,12 +12,28 @@ const PATHS = {
   cities: path.join(rootDir, "data/cities.ts"),
   hiking: path.join(rootDir, "data/hiking.ts"),
   chinaGeo: path.join(rootDir, "data/china-geo.json"),
+  mapGeometry: path.join(rootDir, "lib/server/mapGeometry.ts"),
   hikeCityTsv: path.join(rootDir, "data/trails/hike-city-map.tsv"),
+  supplementHikesTsv: path.join(rootDir, "data/trails/supplement-hikes.tsv"),
   ancientTrailsTsv: path.join(rootDir, "data/trails/ancient-trails.tsv"),
   generatedTs: path.join(rootDir, "data/trails/generated.ts"),
 };
 
+const EXPECTED_ORIGINAL_HIKE_IDS_SHA256 =
+  "e231d2d89bd2340fca3597287736abc3ad357358bc00879a5dc75b6555fb7aae";
 const VALID_DIFFICULTIES = new Set(["休闲", "轻装", "进阶", "重装"]);
+const VALID_HIKING_THEMES = new Set([
+  "snow",
+  "desert",
+  "volcano",
+  "temple",
+  "forest",
+  "karst",
+  "canyon",
+  "lake",
+  "grassland",
+  "glacier",
+]);
 const GEO_BBOX_TOLERANCE_DEG = 0.15;
 
 const PROVINCE_SHORT_NAME = {
@@ -129,6 +146,15 @@ function computeProvinceBboxes(geoJson, adcodeToProvinceId) {
   return bboxes;
 }
 
+function isWithinBbox(lng, lat, box, tolerance = 0) {
+  return (
+    lng >= box.minLng - tolerance &&
+    lng <= box.maxLng + tolerance &&
+    lat >= box.minLat - tolerance &&
+    lat <= box.maxLat + tolerance
+  );
+}
+
 function readTsv(filePath, expectedHeader) {
   const raw = fs.readFileSync(filePath, "utf8").replace(/^\uFEFF/, "");
   const lines = raw
@@ -171,6 +197,21 @@ function main() {
     errors.push(`Expected 372 hikes in data/hiking.ts, found ${hikes.length}`);
   }
 
+  const originalHikeIdsSha256 = crypto
+    .createHash("sha256")
+    .update(hikes.map((h) => h.id).join(","))
+    .digest("hex");
+  if (originalHikeIdsSha256 !== EXPECTED_ORIGINAL_HIKE_IDS_SHA256) {
+    errors.push(
+      `Original 372 hike IDs or order changed! Expected SHA-256 ${EXPECTED_ORIGINAL_HIKE_IDS_SHA256}, got ${originalHikeIdsSha256}`,
+    );
+  }
+
+  const mapGeometrySource = fs.readFileSync(PATHS.mapGeometry, "utf8");
+  if (!/^\s*import\s+["']server-only["']/.test(mapGeometrySource)) {
+    errors.push('lib/server/mapGeometry.ts must keep leading `import "server-only"` guard');
+  }
+
   const provinceById = new Map(provinces.map((p) => [p.id, p]));
   const adcodeToProvinceId = new Map(provinces.map((p) => [p.adcode, p.id]));
   const provinceBboxes = computeProvinceBboxes(chinaGeo, adcodeToProvinceId);
@@ -193,6 +234,7 @@ function main() {
   }
 
   const hikeById = new Map();
+  const existingHikeNameByProvince = new Set();
   for (const hike of hikes) {
     if (hikeById.has(hike.id)) {
       errors.push(`Duplicate hike id: "${hike.id}"`);
@@ -201,6 +243,7 @@ function main() {
       errors.push(`ID collision between city and hike: "${hike.id}"`);
     }
     hikeById.set(hike.id, hike);
+    existingHikeNameByProvince.add(`${hike.provinceId}:${hike.name}`);
   }
 
   // --------------------------------------------------- 1. Validate hike-city-map.tsv
@@ -246,6 +289,150 @@ function main() {
     }
   }
 
+  // --------------------------------------------------- 1b. Validate supplement-hikes.tsv
+  const suppRows = readTsv(PATHS.supplementHikesTsv, [
+    "id",
+    "name",
+    "nameEn",
+    "provinceId",
+    "cityId",
+    "landmark",
+    "theme",
+    "elevation",
+    "lng",
+    "lat",
+  ]);
+
+  const supplementHikes = [];
+  const seenSuppHikeIds = new Set();
+  const seenSuppNameByProvince = new Set();
+  let suppOutsideStrictBboxCount = 0;
+  const offshoreIslandChecks = [];
+
+  for (const { lineNo, cols } of suppRows) {
+    if (cols.length !== 10) {
+      errors.push(`supplement-hikes.tsv:${lineNo}: expected 10 columns, got ${cols.length}`);
+      continue;
+    }
+
+    const [
+      id,
+      name,
+      nameEn,
+      provinceId,
+      cityId,
+      landmark,
+      themeRaw,
+      elevationRaw,
+      lngRaw,
+      latRaw,
+    ] = cols.map((col) => col.trim());
+
+    if (!/^hike-supp-[a-z0-9-]+$/.test(id)) {
+      errors.push(
+        `supplement-hikes.tsv:${lineNo}: invalid id "${id}" (must match /^hike-supp-[a-z0-9-]+$/)`,
+      );
+    }
+    if (seenSuppHikeIds.has(id)) {
+      errors.push(`supplement-hikes.tsv:${lineNo}: duplicate supplement hike id "${id}"`);
+    }
+    if (adminCityById.has(id) || hikeById.has(id)) {
+      errors.push(
+        `supplement-hikes.tsv:${lineNo}: id "${id}" conflicts with existing city/hike id`,
+      );
+    }
+    seenSuppHikeIds.add(id);
+
+    const provNameKey = `${provinceId}:${name}`;
+    if (!name) {
+      errors.push(`supplement-hikes.tsv:${lineNo}: empty name`);
+    } else if (existingHikeNameByProvince.has(provNameKey) || seenSuppNameByProvince.has(provNameKey)) {
+      errors.push(
+        `supplement-hikes.tsv:${lineNo}: duplicate hike name "${name}" within province "${provinceId}"`,
+      );
+    }
+    seenSuppNameByProvince.add(provNameKey);
+
+    if (!nameEn) {
+      errors.push(`supplement-hikes.tsv:${lineNo}: empty nameEn`);
+    }
+
+    if (!provinceById.has(provinceId)) {
+      errors.push(`supplement-hikes.tsv:${lineNo}: unknown provinceId "${provinceId}"`);
+    }
+
+    const city = adminCityById.get(cityId);
+    if (!city) {
+      errors.push(`supplement-hikes.tsv:${lineNo}: unknown cityId "${cityId}"`);
+    } else if (city.provinceId !== provinceId) {
+      errors.push(
+        `supplement-hikes.tsv:${lineNo}: cityId "${cityId}" (${city.provinceId}) does not match provinceId "${provinceId}"`,
+      );
+    }
+
+    if (!landmark || landmark.length < 3) {
+      errors.push(`supplement-hikes.tsv:${lineNo}: landmark too short or empty`);
+    }
+
+    const theme = themeRaw === "-" ? "" : themeRaw;
+    if (theme && !VALID_HIKING_THEMES.has(theme)) {
+      errors.push(
+        `supplement-hikes.tsv:${lineNo}: invalid theme "${themeRaw}" (allowed: -, ${[...VALID_HIKING_THEMES].join(", ")})`,
+      );
+    }
+
+    let elevation = 0;
+    if (elevationRaw !== "-") {
+      elevation = Number(elevationRaw);
+      if (!Number.isInteger(elevation) || elevation <= 0 || elevation > 9000) {
+        errors.push(`supplement-hikes.tsv:${lineNo}: invalid elevation "${elevationRaw}"`);
+      }
+    }
+
+    const lng = Number(lngRaw);
+    const lat = Number(latRaw);
+    if (!Number.isFinite(lng) || !Number.isFinite(lat)) {
+      errors.push(`supplement-hikes.tsv:${lineNo}: non-numeric lng/lat (${lngRaw}, ${latRaw})`);
+    } else if (provinceBboxes.has(provinceId)) {
+      const box = provinceBboxes.get(provinceId);
+      const inStrict = isWithinBbox(lng, lat, box, 0);
+      const inTolerant = isWithinBbox(lng, lat, box, GEO_BBOX_TOLERANCE_DEG);
+      if (inTolerant) {
+        if (!inStrict) suppOutsideStrictBboxCount += 1;
+      } else if (city && !isWithinBbox(city.lng, city.lat, box, GEO_BBOX_TOLERANCE_DEG)) {
+        // Offshore island administrative cities (e.g., kinmen, lienchiang) whose real
+        // coordinates lie outside china-geo.json's main-island polygon: validate proximity
+        // to the city's own real administrative coordinates.
+        const dLng = Math.abs(lng - city.lng);
+        const dLat = Math.abs(lat - city.lat);
+        if (dLng > GEO_BBOX_TOLERANCE_DEG || dLat > GEO_BBOX_TOLERANCE_DEG) {
+          errors.push(
+            `supplement-hikes.tsv:${lineNo}: offshore city "${cityId}" (${lng}, ${lat}) deviates by (${dLng.toFixed(3)}, ${dLat.toFixed(3)}) from city coords (${city.lng}, ${city.lat})`,
+          );
+        } else {
+          offshoreIslandChecks.push(`${cityId}:${name}(dLng=${dLng.toFixed(2)},dLat=${dLat.toFixed(2)})`);
+        }
+      } else {
+        errors.push(
+          `supplement-hikes.tsv:${lineNo}: (${lng}, ${lat}) for "${name}" falls outside ${provinceId} bbox [${box.minLng.toFixed(2)}..${box.maxLng.toFixed(2)}, ${box.minLat.toFixed(2)}..${box.maxLat.toFixed(2)}]`,
+        );
+      }
+    }
+
+    supplementHikes.push({
+      id,
+      name,
+      nameEn,
+      provinceId,
+      cityId,
+      landmark,
+      theme,
+      elevation,
+      lng,
+      lat,
+    });
+  }
+
   // --------------------------------------------------- 2. Validate ancient-trails.tsv
   const trailRows = readTsv(PATHS.ancientTrailsTsv, [
     "id",
@@ -261,8 +448,8 @@ function main() {
     "lat",
   ]);
 
-  if (trailRows.length < 100 || trailRows.length > 130) {
-    errors.push(`ancient-trails.tsv: expected 100-130 trails, found ${trailRows.length}`);
+  if (trailRows.length < 117 || trailRows.length > 260) {
+    errors.push(`ancient-trails.tsv: expected 117-260 trails, found ${trailRows.length}`);
   }
 
   const trails = [];
@@ -296,7 +483,7 @@ function main() {
     if (seenTrailIds.has(id)) {
       errors.push(`ancient-trails.tsv:${lineNo}: duplicate trail id "${id}"`);
     }
-    if (adminCityById.has(id) || hikeById.has(id)) {
+    if (adminCityById.has(id) || hikeById.has(id) || seenSuppHikeIds.has(id)) {
       errors.push(`ancient-trails.tsv:${lineNo}: trail id "${id}" conflicts with existing city/hike id`);
     }
     seenTrailIds.add(id);
@@ -430,6 +617,20 @@ function main() {
     }
   }
 
+  // 100% administrative city wilderness coverage check (391 / 391)
+  const hikeCityIds = new Set([
+    ...hikeCityMap.values(),
+    ...supplementHikes.map((h) => h.cityId),
+  ]);
+  const trailCityIds = new Set(trails.map((t) => t.cityId));
+  const wildernessCityIds = new Set([...hikeCityIds, ...trailCityIds]);
+  const missingCities = adminCities.filter((city) => !wildernessCityIds.has(city.id));
+  if (missingCities.length > 0) {
+    errors.push(
+      `Wilderness city coverage incomplete: ${wildernessCityIds.size}/${adminCities.length} (${missingCities.length} missing: ${missingCities.slice(0, 15).map((c) => `${c.provinceId}/${c.id}(${c.name})`).join(", ")}${missingCities.length > 15 ? " ..." : ""})`,
+    );
+  }
+
   if (errors.length > 0) {
     console.error(`\nTrails data validation FAILED with ${errors.length} error(s):\n`);
     for (const err of errors) {
@@ -438,20 +639,38 @@ function main() {
     process.exit(1);
   }
 
-  // Strict runtime assertions for cross-province deduplication invariant
+  // Strict runtime assertions for cross-province deduplication & 391/391 coverage invariants
   const crossProvinceTrails = trails.filter((t) => t.crossProvinces.length > 0);
   const expandedCount = [...involvedByProvince.values()].reduce((sum, list) => sum + list.length, 0);
   const dedupedExpandedIds = new Set(
     [...involvedByProvince.values()].flatMap((list) => list.map((trail) => trail.id)),
   );
-  const allWildernessIds = new Set([...hikes.map((h) => h.id), ...trails.map((t) => t.id)]);
+  const totalHikeCount = hikes.length + supplementHikes.length;
+  const allWildernessIds = new Set([
+    ...hikes.map((h) => h.id),
+    ...supplementHikes.map((h) => h.id),
+    ...trails.map((t) => t.id),
+  ]);
   const allPlaceIds = new Set([
     ...adminCities.map((c) => c.id),
     ...hikes.map((h) => h.id),
+    ...supplementHikes.map((h) => h.id),
     ...trails.map((t) => t.id),
   ]);
 
+  assert.equal(hikes.length, 372, "original hike count must remain exactly 372");
+  assert.equal(
+    originalHikeIdsSha256,
+    EXPECTED_ORIGINAL_HIKE_IDS_SHA256,
+    "original 372 hike IDs and order must remain 100% unchanged",
+  );
   assert.equal(hikeCityMap.size, 372, "hike-city mapping count must equal 372");
+  assert.equal(
+    wildernessCityIds.size,
+    adminCities.length,
+    `wilderness city coverage must be 100% (${adminCities.length}/${adminCities.length})`,
+  );
+  assert.equal(missingCities.length, 0, "zero missing administrative cities allowed");
   assert.ok(crossProvinceTrails.length > 0, "must include cross-province trails");
   assert.ok(
     expandedCount > trails.length,
@@ -464,19 +683,35 @@ function main() {
   );
   assert.equal(
     allWildernessIds.size,
-    hikes.length + trails.length,
-    "hikes + trails must have zero ID overlap",
+    totalHikeCount + trails.length,
+    "hikes + supplement hikes + trails must have zero ID overlap",
   );
   assert.equal(
     allPlaceIds.size,
-    adminCities.length + hikes.length + trails.length,
-    "cities + hikes + trails must have zero ID overlap",
+    adminCities.length + totalHikeCount + trails.length,
+    "cities + hikes + supplement hikes + trails must have zero ID overlap",
   );
 
   // --------------------------------------------------- 4. Emit compact data/trails/generated.ts
   const hikeCityEntries = hikes.map(
     (hike) => `  ${JSON.stringify(hike.id)}: ${JSON.stringify(hikeCityMap.get(hike.id))},`,
   );
+
+  const rawSupplementHikeLines = supplementHikes.map((hike) => {
+    const tuple = [
+      hike.id,
+      hike.name,
+      hike.nameEn,
+      hike.provinceId,
+      hike.cityId,
+      hike.landmark,
+      hike.lng,
+      hike.lat,
+      hike.theme,
+      hike.elevation,
+    ];
+    return `  ${JSON.stringify(tuple)},`;
+  });
 
   const trailProvinceEntries = trails.map((trail) => {
     const involved = trail.crossProvinces.length > 0 ? trail.crossProvinces : [trail.provinceId];
@@ -501,15 +736,37 @@ function main() {
     return `  ${JSON.stringify(tuple)},`;
   });
 
-  const hikeCityIds = new Set(hikeCityMap.values());
-  const trailCityIds = new Set(trails.map((t) => t.cityId));
-  const wildernessCityIds = new Set([...hikeCityIds, ...trailCityIds]);
-
   const generatedContent = [
     "// AUTO-GENERATED by scripts/build-trails-data.mjs — DO NOT EDIT MANUALLY.",
-    "// Sources: data/trails/hike-city-map.tsv & data/trails/ancient-trails.tsv",
+    "// Sources: data/trails/hike-city-map.tsv, data/trails/supplement-hikes.tsv & data/trails/ancient-trails.tsv",
     "",
     'export type TrailDifficulty = "休闲" | "轻装" | "进阶" | "重装";',
+    "",
+    "export type GeneratedHikingTheme =",
+    '  | ""',
+    '  | "snow"',
+    '  | "desert"',
+    '  | "volcano"',
+    '  | "temple"',
+    '  | "forest"',
+    '  | "karst"',
+    '  | "canyon"',
+    '  | "lake"',
+    '  | "grassland"',
+    '  | "glacier";',
+    "",
+    "export type RawSupplementHikeTuple = readonly [",
+    "  id: string,",
+    "  name: string,",
+    "  nameEn: string,",
+    "  provinceId: string,",
+    "  cityId: string,",
+    "  landmark: string,",
+    "  lng: number,",
+    "  lat: number,",
+    "  theme: GeneratedHikingTheme,",
+    "  elevation: number,",
+    "];",
     "",
     "export type RawAncientTrailTuple = readonly [",
     "  id: string,",
@@ -530,6 +787,10 @@ function main() {
     ...hikeCityEntries,
     "};",
     "",
+    "export const RAW_SUPPLEMENT_HIKES: readonly RawSupplementHikeTuple[] = [",
+    ...rawSupplementHikeLines,
+    "];",
+    "",
     "export const TRAIL_PROVINCES_BY_ID: Readonly<Record<string, readonly string[]>> = {",
     ...trailProvinceEntries,
     "};",
@@ -539,14 +800,18 @@ function main() {
     "];",
     "",
     "export const TRAILS_DATA_META = {",
-    `  hikeCount: ${hikes.length},`,
+    `  originalHikeCount: ${hikes.length},`,
+    `  supplementHikeCount: ${supplementHikes.length},`,
+    `  hikeCount: ${totalHikeCount},`,
     `  trailCount: ${trails.length},`,
+    `  wildernessTotalCount: ${totalHikeCount + trails.length},`,
     `  crossProvinceTrailCount: ${crossProvinceTrails.length},`,
     `  expandedProvinceTrailCount: ${expandedCount},`,
     `  coveredProvinceCount: ${provinces.length},`,
     `  hikeCityCount: ${hikeCityIds.size},`,
     `  trailCityCount: ${trailCityIds.size},`,
     `  wildernessCityCount: ${wildernessCityIds.size},`,
+    `  adminCityCount: ${adminCities.length},`,
     "} as const;",
     "",
   ].join("\n");
@@ -556,13 +821,18 @@ function main() {
   // --------------------------------------------------- 5. Print full verification summary
   const generatedBytes = Buffer.byteLength(generatedContent, "utf8");
   console.log("=== Trails Data Build & Validation PASSED ===");
-  console.log(`Hike -> City mappings : ${hikeCityMap.size}/${hikes.length} (100.0%, covering ${hikeCityIds.size}/391 cities)`);
-  console.log(`Ancient trails total  : ${trails.length} (target 100-130, covering ${trailCityIds.size}/391 primary cities)`);
-  console.log(`Wilderness total      : ${hikes.length + trails.length} unique places (${wildernessCityIds.size}/391 cities)`);
-  console.log(`Global ID uniqueness  : ${allPlaceIds.size}/${adminCities.length + hikes.length + trails.length} (0 conflicts across 391 cities + 372 hikes + ${trails.length} trails)`);
+  console.log(`Original 372 hikes    : ${hikes.length}/372 unchanged (SHA-256=${originalHikeIdsSha256.slice(0, 16)}...) [PASS]`);
+  console.log(`Supplement hikes      : +${supplementHikes.length} (ID prefix hike-supp-*)`);
+  console.log(`Total hikes           : ${totalHikeCount} (372 original + ${supplementHikes.length} supplement, covering ${hikeCityIds.size}/391 cities)`);
+  console.log(`Ancient trails total  : ${trails.length} (117 original + ${trails.length - 117} new, covering ${trailCityIds.size}/391 primary cities)`);
+  console.log(`Wilderness total      : ${totalHikeCount + trails.length} unique places`);
+  console.log(`Admin city coverage   : ${wildernessCityIds.size}/${adminCities.length} (100.0%, missing=${missingCities.length}) [PASS]`);
+  console.log(`Global ID uniqueness  : ${allPlaceIds.size}/${adminCities.length + totalHikeCount + trails.length} (0 conflicts across 391 cities + 372 orig hikes + ${supplementHikes.length} supp hikes + ${trails.length} trails) [PASS]`);
   console.log(`Cross-province trails : ${crossProvinceTrails.length} unique trails`);
   console.log(`Deduplication assert  : expanded per-province sum = ${expandedCount} > unique = ${trails.length}; deduped unique = ${dedupedExpandedIds.size} === ${trails.length} [PASS]`);
-  console.log(`Geo bbox validation   : ${trails.length}/${trails.length} within province bbox (${outsideStrictBboxCount} needed tolerance <= ${GEO_BBOX_TOLERANCE_DEG} deg) [PASS]`);
+  console.log(`Geo bbox (trails)     : ${trails.length}/${trails.length} within china-geo.json province bbox (${outsideStrictBboxCount} needed tolerance <= ${GEO_BBOX_TOLERANCE_DEG} deg) [PASS]`);
+  console.log(`Geo bbox (supp hikes) : ${supplementHikes.length - offshoreIslandChecks.length}/${supplementHikes.length} within china-geo.json bbox (${suppOutsideStrictBboxCount} tolerance <= ${GEO_BBOX_TOLERANCE_DEG} deg)${offshoreIslandChecks.length ? ` + ${offshoreIslandChecks.length} offshore Taiwan cities verified within <= ${GEO_BBOX_TOLERANCE_DEG} deg of adminCity [${offshoreIslandChecks.join(", ")}]` : ""} [PASS]`);
+  console.log(`Server-only map guard : lib/server/mapGeometry.ts [PASS]`);
   console.log(`Generated module      : data/trails/generated.ts (${generatedBytes} bytes / ${(generatedBytes / 1024).toFixed(2)} KB)`);
   console.log("\n34-Province Trail Coverage (primary / involved):");
   const distLine = provinces

@@ -245,7 +245,7 @@ export default function HikingOverview() {
               </span>
             </p>
             <p className="mt-2 truncate text-[11px] font-medium text-[#8A959E]">
-              已覆盖 {stats.visitedCityCount} 个城市
+              已覆盖 {stats.visitedCityCount} / {stats.totalWildernessCityCount} 个城市
             </p>
           </div>
         </div>

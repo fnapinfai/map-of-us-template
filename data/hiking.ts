@@ -1,4 +1,7 @@
-import { HIKE_CITY_ID_BY_HIKE_ID } from "@/data/trails/generated";
+import {
+  HIKE_CITY_ID_BY_HIKE_ID,
+  RAW_SUPPLEMENT_HIKES,
+} from "@/data/trails/generated";
 
 export type HikingTheme =
   | "snow"
@@ -416,7 +419,25 @@ const rawHikingSpots: Array<Omit<HikingSpot, "cityId">> = [
   { id: "hike-luhuanshan", name: "路环山", nameEn: "Coloane Hill", provinceId: "macau", landmark: "叠石塘山", lng: 113.56, lat: 22.12, theme: "forest", elevation: 172 },
 ];
 
-export const hikingSpots: HikingSpot[] = rawHikingSpots.map((spot) => ({
-  ...spot,
-  cityId: HIKE_CITY_ID_BY_HIKE_ID[spot.id],
-}));
+const supplementHikingSpots: HikingSpot[] = RAW_SUPPLEMENT_HIKES.map(
+  ([id, name, nameEn, provinceId, cityId, landmark, lng, lat, theme, elevation]) => ({
+    id,
+    name,
+    nameEn,
+    provinceId,
+    cityId,
+    landmark,
+    lng,
+    lat,
+    ...(theme ? { theme } : {}),
+    ...(elevation > 0 ? { elevation } : {}),
+  }),
+);
+
+export const hikingSpots: HikingSpot[] = [
+  ...rawHikingSpots.map((spot) => ({
+    ...spot,
+    cityId: HIKE_CITY_ID_BY_HIKE_ID[spot.id],
+  })),
+  ...supplementHikingSpots,
+];

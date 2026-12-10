@@ -1,0 +1,140 @@
+id	name	nameEn	provinceId	cityId	landmark	theme	elevation	lng	lat
+hike-supp-sanhe-lingshan	三河灵山	Sanhe Lingshan	hebei	city-131000	燕山余脉 · 辽代灵山塔	temple	877	117.16	40.02
+hike-supp-jingzhongshan	景忠山	Jingzhong Mountain	hebei	city-130200	迁西古松 · 三教名山	temple	610	118.18	40.17
+hike-supp-yunqiushan	云丘山	Yunqiu Mountain	shanxi	city-141000	万年冰洞 · 塔尔坡古村	karst	1629	111.01	35.80
+hike-supp-tianlongshan	天龙山	Tianlong Mountain	shanxi	taiyuan	石窟佛龛 · 松柏云崖	temple	1700	112.40	37.73
+hike-supp-bilutufeng	必鲁图峰	Bilutu Peak	neimenggu	city-152900	巴丹吉林沙漠最高沙峰	desert	1611	102.45	39.85
+hike-supp-chunkunshan	春坤山	Chunkun Mountain	neimenggu	city-150200	包头最高峰 · 高山草甸	grassland	2340	110.22	40.98
+hike-supp-daqinggou	大青沟	Daqinggou	neimenggu	city-150500	沙海绿洲 · 原始森林峡谷	canyon	380	122.17	42.78
+hike-supp-gandeershan	甘德尔山	Gandeer Mountain	neimenggu	city-150300	乌海最高峰 · 黄河大漠	desert	1805	106.92	39.67
+hike-supp-pingdingshan-nm	锡林浩特平顶山	Xilinhot Pingding Mountain	neimenggu	city-152500	火山熔岩台地 · 草原日落	volcano	1368	116.25	43.77
+hike-supp-bailangfeng	白狼峰	Bailang Peak	neimenggu	city-152200	大兴安岭林海 · 雾凇冰缘	forest	1511	120.22	47.06
+hike-supp-chaoyang-fenghuang	朝阳凤凰山	Chaoyang Fenghuang Mountain	liaoning	city-211300	辽西名山 · 三燕佛塔古刹	temple	668	120.49	41.57
+hike-supp-gangshan-ln	岗山	Gangshan	liaoning	city-210400	新宾林海 · 辽宁屋脊	forest	1347	125.04	41.73
+hike-supp-haitangshan	海棠山	Haitang Mountain	liaoning	city-210900	摩崖佛像 · 医巫闾山余脉	temple	715	121.84	41.93
+hike-supp-hehuogou	核伙沟	Hehuogou	liaoning	city-211000	东北小黄山 · 森林溪谷	forest	807	123.62	41.12
+hike-supp-qipanshan	棋盘山	Qipan Mountain	liaoning	shenyang	沈阳后花园 · 秀湖松林	forest	260	123.68	41.93
+hike-supp-xiangyashan	象牙山	Xiangya Mountain	liaoning	city-211200	开原奇峰 · 火山岩松林	forest	615	124.22	42.45
+hike-supp-chishan-yk	赤山	Chishan	liaoning	city-210800	盖州五峰 · 辽南名山	forest	891	122.58	40.25
+hike-supp-nanzhaoshan	南照山	Nanzhao Mountain	jilin	city-220400	东丰林海 · 皇家鹿苑森林	forest	506	125.55	42.68
+hike-supp-yitong-dagushan	伊通大孤山	Yitong Dagu Mountain	jilin	city-220300	火山地质公园 · 玄武岩柱	volcano	430	125.35	43.47
+hike-supp-wunvfeng	五女峰	Wunv Peak	jilin	city-220500	集安枫叶 · 国家森林公园	forest	1337	126.12	41.27
+hike-supp-longjiang-sanxia	龙江三峡	Longjiang Three Gorges	heilongjiang	city-230400	萝北太平沟 · 小兴安岭红松	canyon	520	130.68	48.03
+hike-supp-daliangzihe	大亮子河	Daliangzihe Forest	heilongjiang	city-230800	小兴安岭南麓 · 原始红松林	forest	756	129.66	47.06
+hike-supp-shilongshan	石龙山	Shilong Mountain	heilongjiang	city-230900	完达山余脉 · 国家森林公园	forest	496	131.32	45.80
+hike-supp-qingshan-sys	双鸭山青山	Shuangyashan Qingshan	heilongjiang	city-230500	完达山林海 · 国家森林公园	forest	830	131.18	46.47
+hike-supp-geshan-sh	绥棱阁山	Suiling Geshan	heilongjiang	city-231200	小兴安岭西麓 · 原始林海	forest	640	127.60	47.55
+hike-supp-santaishan	三台山	Santai Mountain	jiangsu	city-321300	衲田花海 · 国家森林公园	forest	73	118.32	34.04
+hike-supp-yunlongshan	云龙山	Yunlong Mountain	jiangsu	city-320300	放鹤亭 · 彭城九节卧龙	temple	142	117.18	34.24
+hike-supp-yingkeding	鹰窠顶	Yingkeding	zhejiang	city-330400	海盐南北湖 · 山海湖全景	lake	186	120.95	30.46
+hike-supp-tushan	涂山	Tushan	anhui	city-340300	大禹会诸侯 · 淮河第一山	temple	339	117.24	32.94
+hike-supp-dashushan	大蜀山	Dashu Mountain	anhui	hefei	江淮古火山 · 国家森林公园	volcano	284	117.17	31.84
+hike-supp-xiangshan-hb	相山	Xiangshan	anhui	city-340600	皖北名山 · 显通寺古柏	temple	343	116.79	33.99
+hike-supp-bagongshan	八公山	Bagong Mountain	anhui	city-340400	风声鹤唳 · 地质奇观林海	forest	241	116.84	32.64
+hike-supp-cuiluoshan	翠螺山	Cuiluo Mountain	anhui	city-340500	采石矶太白楼 · 长江三矶	canyon	131	118.46	31.66
+hike-supp-huangcangyu	皇藏峪	Huangcangyu	anhui	city-341300	萧县古林 · 国家森林公园	forest	360	117.07	34.04
+hike-supp-fushan-tl	浮山	Fushan	anhui	city-340700	枞阳火山岩 · 摩崖石刻	volcano	165	117.34	30.86
+hike-supp-marenqifeng	马仁奇峰	Maren Peaks	anhui	city-340200	繁昌楠木林 · 丹霞奇石	forest	316	118.14	31.02
+hike-supp-hugongshan	壶公山	Hugong Mountain	fujian	city-350300	兴化圣山 · 云海梯田	forest	711	119.01	25.37
+hike-supp-yundingshan-xm	云顶山	Yunding Mountain	fujian	xiamen	厦门最高峰 · 同安山脊	grassland	1175	118.17	24.85
+hike-supp-yaoli-wugujian	瑶里五股尖	Yaoli Wugujian	jiangxi	jingdezhen	景德镇最高峰 · 瓷源瀑布林海	forest	1618	117.61	29.51
+hike-supp-yangtiangang	仰天岗	Yangtiangang	jiangxi	city-360500	国家森林公园 · 仙女湖畔	forest	223	114.95	27.84
+hike-supp-hebanshan	鹤伴山	Heban Mountain	shandong	city-371600	邹平长白山脉 · 国家森林公园	forest	727	117.73	36.73
+hike-supp-rongcheng-chishan	荣成赤山	Rongcheng Chishan	shandong	city-371000	胶东山海 · 法华院禅林	temple	368	122.41	36.91
+hike-supp-lushan-sd	鲁山	Lushan Shandong	shandong	city-370300	鲁中最高峰 · 国家森林公园	forest	1108	118.06	36.30
+hike-supp-yunmengshan-ha	淇县云梦山	Qixian Yunmeng Mountain	henan	city-410600	鬼谷子隐居地 · 太行东麓	canyon	584	114.07	35.64
+hike-supp-mangdangshan	芒砀山	Mangdang Mountain	henan	city-411400	永城汉梁王陵 · 豫东名山	temple	157	116.51	34.20
+hike-supp-dahongzhai	大鸿寨	Dahongzhai	henan	city-411000	禹州伏牛余脉 · 千年古银杏	forest	1156	113.18	34.24
+hike-supp-ezhou-xishan	鄂州西山	Ezhou West Mountain	hubei	city-420700	吴王避暑宫 · 江南古刹	temple	170	114.87	30.40
+hike-supp-dongfangshan	东方山	Dongfang Mountain	hubei	city-420200	三楚第一山 · 弘化禅寺	temple	475	114.95	30.22
+hike-supp-shengjingshan	圣境山	Shengjing Mountain	hubei	city-420800	漳河之畔 · 荆门滑翔名山	forest	468	112.06	31.06
+hike-supp-balingshan	八岭山	Baling Mountain	hubei	city-421000	楚王古冢 · 国家森林公园	forest	112	112.09	30.42
+hike-supp-xianshan	岘山	Xianshan	hubei	city-420600	羊公堕泪碑 · 襄阳名山	forest	265	112.14	31.99
+hike-supp-shuangfengshan	双峰山	Shuangfeng Mountain	hubei	city-420900	鄂东北最高峰 · 国家森林公园	forest	888	114.12	31.22
+hike-supp-xuefengshan	雪峰山	Xuefeng Mountain	hunan	city-431200	湘西脊梁 · 高山梯田云海	forest	1934	110.67	27.32
+hike-supp-daxiongshan	大熊山	Daxiong Mountain	hunan	city-431300	湘中屋脊 · 国家森林公园	forest	1622	111.27	28.08
+hike-supp-bamianshan-xx	八面山	Bamian Mountain	hunan	city-433100	龙山空中草原 · 绝壁台地	grassland	1414	109.29	28.91
+hike-supp-mufushan	幕阜山	Mufu Mountain	hunan	city-430600	平江天岳 · 湘鄂赣界山	forest	1596	113.83	28.97
+hike-supp-shennonggu	炎陵神农谷	Shennonggu	hunan	city-430200	酃峰湖南第一峰 · 原始林瀑	forest	2115	114.01	26.50
+hike-supp-zhuhai-fenghuang	珠海凤凰山	Zhuhai Fenghuang Mountain	guangdong	zhuhai	普陀寺 · 俯瞰伶仃洋山脊	forest	437	113.53	22.31
+hike-supp-heyuan-guishan	河源桂山	Heyuan Guishan	guangdong	city-441600	万绿湖畔 · 好汉顶森林公园	forest	1056	114.54	23.73
+hike-supp-huangmanzhai	黄满寨	Huangmanzhai	guangdong	city-445200	岭南第一瀑 · 峡谷碧潭	canyon	362	115.72	23.56
+hike-supp-fushanling	浮山岭	Fushanling	guangdong	city-440900	粤西高山草甸 · 冼太夫人庙	grassland	966	111.09	21.74
+hike-supp-shikengkong	石坑崆	Shikengkong	guangdong	city-441800	广东第一峰 · 莽莽南岭云海	forest	1902	112.99	24.93
+hike-supp-queshi	礐石山	Queshi Mountain	guangdong	shantou	汕头海湾奇石 · 飘然亭观海	forest	198	116.69	23.33
+hike-supp-haifeng-lianhua	海丰莲花山	Haifeng Lianhua Mountain	guangdong	city-441500	粤东第一峰 · 鸡鸣寺云海	forest	1337	115.27	23.06
+hike-supp-ehuangzhang	鹅凰嶂	Ehuangzhang	guangdong	city-441700	阳江屋脊 · 粤西高原草坡	grassland	1337	111.42	21.86
+hike-supp-dayunwushan	大云雾山	Dayunwu Mountain	guangdong	city-445300	云浮第一峰 · 富林云海林海	forest	1140	111.79	22.70
+hike-supp-huguangyan	湖光岩	Huguangyan	guangdong	city-440800	玛珥火山口湖 · 雷琼地质公园	volcano	65	110.28	21.15
+hike-supp-wuguishan	五桂山	Wugui Mountain	guangdong	city-442000	中山屋脊 · 珠江西岸绿肺	forest	531	113.41	22.46
+hike-supp-cenwanglaoshan	岑王老山	Cenwanglao Mountain	guangxi	city-451000	桂西第一峰 · 原始常绿阔叶林	forest	2062	106.40	24.42
+hike-supp-guantouling	冠头岭	Guantouling	guangxi	beihai	国家森林公园 · 礁石听涛日落	forest	120	109.05	21.45
+hike-supp-ningming-huashan	宁明花山	Ningming Huashan	guangxi	city-451400	世界遗产岩画 · 明江喀斯特崖	karst	345	107.01	22.25
+hike-supp-jiuwanshan	九万山	Jiuwan Mountain	guangxi	city-451200	桂北秘境 · 喀斯特原始林海	karst	1938	108.64	25.25
+hike-supp-wuhuangshan	五皇山	Wuhuang Mountain	guangxi	city-450700	浦北高山草甸 · 奇石云海	grassland	720	109.52	22.27
+hike-supp-wuzhou-baiyun	梧州白云山	Wuzhou Baiyun Mountain	guangxi	city-450400	云峰俯瞰西江 · 桂东名山	forest	386	111.31	23.50
+hike-supp-darongshan	大容山	Darong Mountain	guangxi	city-450900	国家森林公园 · 高山草甸天湖	grassland	1275	110.28	22.84
+hike-supp-yinggeling	鹦哥岭	Yinggeling	hainan	city-469025	海南第二高峰 · 热带雨林	forest	1812	109.52	19.04
+hike-supp-danzhou-lianhua	儋州莲花山	Danzhou Lianhua Mountain	hainan	city-460400	蓝洋地质公园 · 热带奇石林道	forest	150	109.61	19.44
+hike-supp-muruishan	母瑞山	Murui Mountain	hainan	city-469021	热带雨林丘陵 · 琼崖山径	forest	600	110.37	19.24
+hike-supp-exianling	俄贤岭	Exianling	hainan	city-469007	海南喀斯特奇峰 · 东方小桂林	karst	1238	109.07	19.01
+hike-supp-maanling-volcano	马鞍岭火山口	Maanling Crater	hainan	haikou	海口最高点 · 雷琼火山地质公园	volcano	222	110.22	19.93
+hike-supp-baishiling	白石岭	Baishiling	hainan	city-469002	琼崖第一岭 · 花岗岩奇石	forest	328	110.37	19.16
+hike-supp-hongxialing	红霞岭	Hongxia Ridge	hainan	sanya	亚龙湾热带天堂森林公园	forest	450	109.64	18.24
+hike-supp-yangjiaoling	羊角岭	Yangjiaoling	hainan	city-469022	水晶矿天池 · 琼中丘陵林道	lake	298	110.03	19.35
+hike-supp-yinghuashan	蓥华山	Yinghua Mountain	sichuan	city-510600	什邡云海佛光 · 龙门山名岳	forest	3160	104.01	31.42
+hike-supp-huayingshan	华蓥山	Huaying Mountain	sichuan	city-511600	川东喀斯特石林 · 云海竹海	karst	1704	106.79	30.32
+hike-supp-huangjing	黄荆老林	Huangjing Old Forest	sichuan	city-510500	北纬28度原始林 · 八节洞瀑布	forest	1490	105.78	28.24
+hike-supp-lingyunshan-nc	凌云山	Lingyun Mountain	sichuan	city-511300	嘉陵江东岸 · 白山道观林海	temple	562	106.19	30.79
+hike-supp-chonglongshan	重龙山	Chonglong Mountain	sichuan	city-511000	资中沱江古刹 · 唐宋摩崖	temple	410	104.85	29.78
+hike-supp-lingquanshan	灵泉山	Lingquan Mountain	sichuan	city-510900	涪江东岸 · 千年灵泉禅林	temple	380	105.61	30.51
+hike-supp-shunanzhuhai	蜀南竹海	Shunan Bamboo Sea	sichuan	city-511500	长宁万岭翠竹 · 翡翠长廊	forest	1000	105.00	28.48
+hike-supp-yunju-zy	云居山	Ziyang Yunju Mountain	sichuan	city-512000	安岳圆觉洞 · 唐宋石刻山林	temple	420	105.35	30.10
+hike-supp-rongxian-dafoshan	荣县大佛山	Rongxian Dafo Mountain	sichuan	city-510300	唐代石刻坐佛 · 古刹林荫	temple	414	104.43	29.45
+hike-supp-getuhe	格凸河大穿洞	Getu River Arch	guizhou	city-520400	紫云喀斯特绝壁 · 天地神光	karst	1350	106.27	25.69
+hike-supp-wumeng-caoyuan	乌蒙大草原	Wumeng Grassland	guizhou	city-520200	盘州高山草甸 · 佛光云海	grassland	2857	104.78	26.02
+hike-supp-doupengshan	斗篷山	Doupeng Mountain	guizhou	city-522700	都匀原始林海 · 峡谷天池	forest	1961	107.36	26.37
+hike-supp-wanfenglin	万峰林	Wanfenglin	guizhou	city-522300	兴义喀斯特锥状峰林 · 八卦田	karst	1600	104.92	24.99
+hike-supp-zixishan	紫溪山	Zixi Mountain	yunnan	city-532300	滇中茶花古林 · 国家森林公园	forest	2502	101.40	25.03
+hike-supp-tongbiguan	铜壁关	Tongbiguan	yunnan	city-533100	盈江热带雨林 · 犀鸟峡谷	forest	2200	97.62	24.61
+hike-supp-daweishan-hh	屏边大围山	Pingbian Dawei Mountain	yunnan	city-532500	原始雨林 · 北回归线绿宝石	forest	2365	103.69	22.91
+hike-supp-bangmaxueshan	邦马大雪山	Bangma Snow Mountain	yunnan	city-530900	勐库冰岛古茶林 · 临沧主峰	forest	3233	99.83	23.73
+hike-supp-jingmaishan	景迈山	Jingmai Mountain	yunnan	city-530800	世界遗产千年古茶林 · 云海	forest	1662	100.01	22.19
+hike-supp-dahaicaoshan	大海草山	Dahai Grass Mountain	yunnan	city-530300	会泽乌蒙之巅 · 高山草甸	grassland	4017	103.72	26.18
+hike-supp-qinglongshan-ws	青龙山	Qinglong Mountain	yunnan	city-532600	普者黑喀斯特孤峰 · 日出湖光	karst	1556	104.11	24.14
+hike-supp-nannuoshan	南糯山	Nannuo Mountain	yunnan	city-532800	勐海古茶王树 · 热带雨林云海	forest	1898	100.62	21.95
+hike-supp-dashanbao	大山包	Dashanbao	yunnan	city-530600	鸡公山云海绝壁 · 黑颈鹤草甸	canyon	3364	103.32	27.42
+hike-supp-sapu	萨普神山	Sapu Snow Mountain	xizang	city-540600	比如金字塔雪峰 · 冰川圣湖	glacier	6956	93.83	31.43
+hike-supp-zhaojin-xiangshan	照金香山	Zhaojin Xiangshan	shaanxi	city-610200	丹霞绝壁 · 薛家寨红叶林	desert	1415	108.69	35.01
+hike-supp-jiuzongshan	九嵕山	Jiuzong Mountain	shaanxi	city-610400	唐太宗昭陵 · 关中北山奇峰	temple	1188	108.48	34.63
+hike-supp-baotashan	宝塔山	Baota Mountain	shaanxi	yanan	延河嘉岭山 · 唐代岭山古塔	temple	1135	109.50	36.59
+hike-supp-jiaxian-baiyun	佳县白云山	Jiaxian Baiyun Mountain	shaanxi	city-610800	黄河大峡谷畔 · 明清道教古刹	temple	917	110.48	38.01
+hike-supp-huangheshilin	黄河石林	Yellow River Stone Forest	gansu	city-620400	景泰饮马沟 · 砂砾岩石柱峡谷	canyon	1550	104.09	36.93
+hike-supp-heishan-jyg	黑山悬壁长城	Heishan Overhanging Wall	gansu	city-620200	嘉峪关黑山峡 · 丝路戈壁险峰	desert	2050	98.18	39.85
+hike-supp-longshoushan-jc	龙首山	Longshou Mountain	gansu	city-620300	河西走廊北山 · 戈壁丹崖	desert	2190	102.12	38.58
+hike-supp-taizishan	太子山	Taizi Mountain	gansu	city-622900	青藏黄土交界 · 原始云杉雪岭	snow	4332	103.32	35.24
+hike-supp-ziwuling	子午岭	Ziwuling	gansu	city-621000	黄土高原绿洲 · 秦直道林海	forest	1687	108.45	35.75
+hike-supp-mayaxueshan	马牙雪山	Maya Snow Mountain	gansu	city-620600	天祝祁连东段 · 天池雪峰	snow	4447	102.75	37.18
+hike-supp-huzhu-beishan	互助北山	Huzhu Beishan	qinghai	city-630200	十二盘林海 · 浪士当峡谷	forest	4308	102.47	36.93
+hike-supp-gaduojuewo	尕朵觉沃	Gaduo Juewo	qinghai	city-632700	称多藏地神山 · 雪峰转山	snow	5470	96.95	33.24
+hike-supp-dawukou-beiwudang	大武口北武当	Dawukou Beiwudang	ningxia	city-640200	贺兰山北段 · 寿佛寺山脊	temple	1920	106.34	39.04
+hike-supp-shapotou	沙坡头	Shapotou	ningxia	city-640500	腾格里沙山 · 黄河大漠奇观	desert	1350	105.00	37.45
+hike-supp-tomur-canyon	温宿托木尔大峡谷	Wensu Tomur Grand Canyon	xinjiang	city-652900	天山盐丘丹霞 · 托木尔南麓	canyon	2050	80.59	41.63
+hike-supp-baishahu-bt	北屯白沙湖	Beitun Baisha Lake	xinjiang	city-659005	十师沙漠绿洲 · 白桦碧水沙丘	lake	650	85.75	48.35
+hike-supp-dongtianshan	哈密东天山	Hami East Tianshan	xinjiang	city-650500	白石头松林 · 喀尔里克雪峰	snow	4888	94.28	43.09
+hike-supp-wuerhe	乌尔禾魔鬼城	Urho Ghost City	xinjiang	city-650200	准噶尔风蚀雅丹 · 大漠日落	desert	350	85.69	46.04
+hike-supp-tuolingmengpo	驼铃梦坡	Tuolingmengpo Desert	xinjiang	city-659001	古尔班通古特沙丘 · 梭梭林海	desert	340	86.10	44.88
+hike-supp-guaishiyu	怪石峪	Guaishiyu	xinjiang	city-659007	阿拉套山南麓 · 花岗岩怪石群	canyon	1200	82.22	45.14
+hike-supp-baerlukeshan	巴尔鲁克山	Barluk Mountain	xinjiang	city-654200	裕民小白杨边防 · 野杏花谷	grassland	3252	82.82	45.95
+hike-supp-urumqi-nanshan	乌鲁木齐南山	Urumqi Nanshan	xinjiang	urumqi	天山白杨沟云杉 · 高山牧场	grassland	2250	87.35	43.43
+hike-supp-shoushan-kh	柴山	Shoushan	taiwan	kaohsiung	珊瑚礁石灰岩栈道 · 俯瞰高雄港	karst	355	120.26	22.65
+hike-supp-jiangziliao	姜子寮山	Jiangziliao Mountain	taiwan	keelung	基隆最高峰 · 枕木步道观海	forest	729	121.74	25.06
+hike-supp-hongmaopi	红毛埤山	Hongmaopi Mountain	taiwan	chiayi-city	兰潭后山林道 · 台湾小百岳	lake	150	120.49	23.47
+hike-supp-taiwushan	太武山	Taiwu Mountain	taiwan	kinmen	金门最高峰 · 花岗岩海印寺	temple	253	118.41	24.46
+hike-supp-mazu-yuntai	马祖云台山	Matsu Yuntai Mountain	taiwan	lienchiang	南竿最高峰 · 俯瞰闽东岛屿	forest	248	119.93	26.15
+hike-supp-shetoushan	蛇头山	Shetou Mountain	taiwan	penghu	风柜半岛玄武岩 · 台湾小百岳	volcano	20	119.55	23.55
+hike-supp-dadongshan-tn	关子岭大冻山	Guanziling Dadong Mountain	taiwan	tainan	台南最高峰 · 温泉山林古道	forest	1241	120.52	23.31
+hike-supp-dongyanshan	东眼山	Dongyan Mountain	taiwan	taoyuan	柳杉森林游乐区 · 台湾小百岳	forest	1212	121.41	24.84
+hike-supp-shibajianshan	十八尖山	Shibajian Mountain	taiwan	hsinchu-city	新竹都市森林 · 台湾小百岳	forest	132	120.98	24.79
+hike-supp-yunjia-dajianshan	云嘉大尖山	Yunjia Dajian Mountain	taiwan	yunlin	云林茶园山脊 · 台湾小百岳	forest	1305	120.62	23.59
+hike-supp-songbokeng	松柏坑山	Songbokeng Mountain	taiwan	changhua	二水八卦山茶园 · 台湾小百岳	forest	431	120.63	23.83
