@@ -9,6 +9,7 @@ import {
   getLitCityIds,
   getLitProvinceIds,
 } from "@/data/progress";
+import { ancientTrails, getTrailsByProvince, getWildernessStats } from "@/data/trails";
 import { useMemories } from "@/lib/client/memoriesStore";
 import { TOTAL_PROVINCES } from "@/data/provinces";
 import {
@@ -22,6 +23,10 @@ import {
 } from "@/data/appSettings";
 
 const weatherFallbackTemp = 24;
+const knownPlaceIds = new Set([
+  ...cities.map((city) => city.id),
+  ...ancientTrails.map((trail) => trail.id),
+]);
 
 // Reads the user's local settings and stays in sync when they change them
 // from the settings page (same tab via custom event, other tabs via storage).
@@ -418,8 +423,10 @@ function TogetherDaysCard() {
 function AlbumProgressCard() {
   const progress = useProgress();
   const provincePercent = Math.round((progress.provinceCount / TOTAL_PROVINCES) * 100);
-  const cityPercent = Math.round((progress.cityCount / cities.length) * 100);
-  const hikePercent = Math.round((progress.hikeCount / progress.hikeTotal) * 100);
+  const cityPercent = Math.round((progress.cityCount / progress.placeTotal) * 100);
+  const wildernessPercent = Math.round(
+    (progress.wildernessCount / progress.wildernessTotal) * 100,
+  );
 
   return (
     <div className="mt-2.5 rounded-[8px] border border-[#D8DDD8]/70 bg-[#FAFBF7]/62 px-4 py-2.5 text-[#5A6670] shadow-[0_10px_24px_rgba(90,102,112,0.05)] transition hover:border-[#F5DCE0] hover:bg-white/72">
@@ -469,7 +476,7 @@ function AlbumProgressCard() {
               <div className="text-sm text-[#5A6670]/68">已留下回忆地点</div>
               <div className="text-sm font-semibold text-[#5A6670]">
                 <span className="text-xl text-[#A8C8DC]">{progress.cityCount}</span>
-                <span className="ml-1 text-[#5A6670]/72">/ {cities.length}</span>
+                <span className="ml-1 text-[#5A6670]/72">/ {progress.placeTotal}</span>
               </div>
             </div>
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#D8DDD8]/48">
@@ -484,17 +491,17 @@ function AlbumProgressCard() {
             <div className="flex items-end justify-between gap-3">
               <div className="flex items-center gap-1.5 text-sm text-[#5A6670]/68">
                 <Mountain className="h-3.5 w-3.5 text-[#8CB08A]" />
-                已留下回忆爬山
+                已留下回忆山野
               </div>
               <div className="text-sm font-semibold text-[#5A6670]">
-                <span className="text-xl text-[#8CB08A]">{progress.hikeCount}</span>
-                <span className="ml-1 text-[#5A6670]/72">/ {progress.hikeTotal}</span>
+                <span className="text-xl text-[#8CB08A]">{progress.wildernessCount}</span>
+                <span className="ml-1 text-[#5A6670]/72">/ {progress.wildernessTotal}</span>
               </div>
             </div>
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#D8DDD8]/48">
               <div
                 className="h-full rounded-full bg-[#9BC49B] shadow-[0_0_12px_rgba(155,196,155,0.45)]"
-                style={{ width: `${hikePercent}%` }}
+                style={{ width: `${wildernessPercent}%` }}
               />
             </div>
           </div>
@@ -511,7 +518,7 @@ function AlbumProgressCard() {
             className="text-xs font-semibold text-[#6E9168] transition hover:text-[#5A6670]"
             href="/hikes"
           >
-            爬山清单 →
+            山野徒步 →
           </Link>
         </div>
       </div>
@@ -568,13 +575,19 @@ function useProgress() {
   return useMemo(() => {
     const litCityIds = getLitCityIds(localMemories);
     const litProvinceIds = getLitProvinceIds(litCityIds);
-    const hikeCityIds = cities.filter((city) => city.kind === "hike");
+    const wilderness = getWildernessStats(litCityIds);
+    let litPlaceCount = 0;
+
+    for (const id of litCityIds) {
+      if (knownPlaceIds.has(id)) litPlaceCount += 1;
+    }
 
     return {
-      cityCount: litCityIds.size,
+      cityCount: litPlaceCount,
+      placeTotal: knownPlaceIds.size,
       provinceCount: litProvinceIds.size,
-      hikeCount: hikeCityIds.filter((city) => litCityIds.has(city.id)).length,
-      hikeTotal: hikeCityIds.length,
+      wildernessCount: wilderness.visitedTotalCount,
+      wildernessTotal: wilderness.totalCount,
     };
   }, [localMemories]);
 }
@@ -703,9 +716,21 @@ export function ProvinceProgressBadge({
 
   const count = useMemo(() => {
     const litCityIds = getLitCityIds(localMemories);
+    const matchedIds = new Set<string>();
 
-    return cities.filter((city) => city.provinceId === provinceId && litCityIds.has(city.id))
-      .length;
+    for (const city of cities) {
+      if (city.provinceId === provinceId && litCityIds.has(city.id)) {
+        matchedIds.add(city.id);
+      }
+    }
+
+    for (const trail of getTrailsByProvince(provinceId)) {
+      if (litCityIds.has(trail.id)) {
+        matchedIds.add(trail.id);
+      }
+    }
+
+    return matchedIds.size;
   }, [localMemories, provinceId]);
 
   return (

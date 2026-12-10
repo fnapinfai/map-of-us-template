@@ -92,6 +92,15 @@ button {
   transform: scale(0.98);
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 .pixelated {
   image-rendering: crisp-edges;
   image-rendering: pixelated;

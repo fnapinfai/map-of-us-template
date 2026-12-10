@@ -5,6 +5,7 @@ import { ChevronUp, Heart } from "lucide-react";
 import { cities } from "@/data/cities";
 import { getLitCityIds, getLitProvinceIds } from "@/data/progress";
 import { TOTAL_PROVINCES } from "@/data/provinces";
+import { getWildernessStats } from "@/data/trails";
 import { useMemories } from "@/lib/client/memoriesStore";
 
 export default function MapLegendCapsule() {
@@ -14,12 +15,15 @@ export default function MapLegendCapsule() {
   const stats = useMemo(() => {
     const litCityIds = getLitCityIds(memories);
     const litProvinceIds = getLitProvinceIds(litCityIds);
-    const litCities = cities.filter((city) => litCityIds.has(city.id));
+    const wilderness = getWildernessStats(litCityIds);
+    const litAdminCities = cities.filter(
+      (city) => city.kind !== "hike" && litCityIds.has(city.id),
+    ).length;
 
     return {
       provinces: litProvinceIds.size,
-      cities: litCities.filter((city) => city.kind !== "hike").length,
-      hikes: litCities.filter((city) => city.kind === "hike").length,
+      cities: litAdminCities,
+      wilderness: wilderness.visitedTotalCount,
     };
   }, [memories]);
 
@@ -52,8 +56,10 @@ export default function MapLegendCapsule() {
               <strong className="text-[13px] font-semibold text-[#3F4B54]">{stats.cities}</strong>
             </div>
             <div className="whitespace-nowrap px-1">
-              <span className="text-[11px] text-[#8A959E]">山峰 </span>
-              <strong className="text-[13px] font-semibold text-[#3F4B54]">{stats.hikes}</strong>
+              <span className="text-[11px] text-[#8A959E]">山野 </span>
+              <strong className="text-[13px] font-semibold text-[#3F4B54]">
+                {stats.wilderness}
+              </strong>
             </div>
           </div>
         </div>

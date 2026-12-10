@@ -4,8 +4,8 @@ import { ArrowLeft } from "lucide-react";
 import { ProvinceProgressBadge } from "@/components/HomeProgress";
 import ProvinceMap from "@/components/ProvinceMap";
 import { getCitiesByProvince } from "@/data/cities";
-import { getProvinceCityTotal } from "@/data/provinceCityPlaces";
 import { getProvince, provinces } from "@/data/provinces";
+import { getTrailsByProvince } from "@/data/trails";
 import { getProvinceMapData } from "@/lib/server/mapGeometry";
 
 interface ProvincePageProps {
@@ -23,9 +23,17 @@ export default async function ProvincePage({ params }: ProvincePageProps) {
   if (!province) notFound();
 
   const provinceCities = getCitiesByProvince(province.id);
-  const provinceCityTotal = getProvinceCityTotal(province.id);
-  const cityTotal = provinceCityTotal || provinceCities.length;
-  const { paths: mapPaths, cityPoints, bounds } = getProvinceMapData(province.id, provinceCities);
+  const provinceTrails = getTrailsByProvince(province.id);
+  const placeTotal = new Set([
+    ...provinceCities.map((city) => city.id),
+    ...provinceTrails.map((trail) => trail.id),
+  ]).size;
+  const {
+    paths: mapPaths,
+    cityPoints,
+    trailPoints,
+    bounds,
+  } = getProvinceMapData(province.id, provinceCities, 1120, 760, provinceTrails);
 
   return (
     <main className="relative h-[100dvh] max-h-[100dvh] overflow-hidden bg-[#FAFBF7] text-[#5A6670]">
@@ -44,13 +52,15 @@ export default async function ProvincePage({ params }: ProvincePageProps) {
             {province.name}
           </h1>
           <div className="ml-auto shrink-0">
-            <ProvinceProgressBadge provinceId={province.id} total={cityTotal} />
+            <ProvinceProgressBadge provinceId={province.id} total={placeTotal} />
           </div>
         </header>
 
         <section className="relative mt-2 min-h-0 flex-1 lg:mt-4">
           <ProvinceMap
             cityPoints={cityPoints}
+            trailPoints={trailPoints}
+            provinceTrails={provinceTrails}
             mapPaths={mapPaths}
             province={province}
             provinceBounds={bounds}

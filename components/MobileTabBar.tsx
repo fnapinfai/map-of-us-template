@@ -91,7 +91,7 @@ export default function MobileTabBar() {
 
   const primaryTabs = [
     { key: "map", label: "地图", href: "/map", icon: MapIcon, active: pathname === "/map" || onProvinceMap },
-    { key: "hikes", label: "爬山", href: "/hikes", icon: Mountain, active: pathname === "/hikes" },
+    { key: "hikes", label: "徒步", href: "/hikes", icon: Mountain, active: pathname === "/hikes" },
     { key: "memories", label: "回忆", href: "/memories", icon: BookOpen, active: pathname === "/memories" },
   ] as const;
 

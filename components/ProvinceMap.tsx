@@ -11,13 +11,15 @@ import {
   Maximize2,
   Minimize2,
   Minus,
+  Mountain,
   Pencil,
   Plus,
   RotateCcw,
+  Route,
   Trash2,
   X,
 } from "lucide-react";
-import { cityFallbackSprite, getCitiesByProvince, type City } from "@/data/cities";
+import { cityFallbackSprite, getAdminCityById, getCitiesByProvince } from "@/data/cities";
 import type { CityPoint, ProvinceMapBounds, ProvinceMapPath } from "@/lib/mapTypes";
 import { hikingThemeLabels } from "@/data/hiking";
 import { getLatestMemory, sortMemoriesByTime, type Memory } from "@/data/memories";
@@ -25,13 +27,20 @@ import { getLitCityIds, type LocalMemoryStore } from "@/data/progress";
 import { setMemories, useMemories } from "@/lib/client/memoriesStore";
 import { useMapGestures } from "@/lib/client/useMapGestures";
 import { adminModeUpdatedEvent, readAdminMode } from "@/data/adminMode";
-import type { Province } from "@/data/provinces";
+import { getProvince, type Province } from "@/data/provinces";
+import {
+  findMemoryPlaceById,
+  getProvinceWildernessCities,
+  trailFallbackSprite,
+  type AncientTrail,
+} from "@/data/trails";
 import { LocalPrivacyImage, LocalPrivacyImg } from "@/components/LocalPrivacyImage";
 import ProvincePlaceSheet, {
   PlaceFilters,
   PlaceRow,
   type PlaceFilter,
   type PlaceGroup,
+  type ProvincePlace,
   type VisitFilter,
 } from "@/components/ProvincePlaceSheet";
 
@@ -39,6 +48,8 @@ interface ProvinceMapProps {
   province: Province;
   mapPaths: ProvinceMapPath[];
   cityPoints: Record<string, CityPoint>;
+  trailPoints?: Record<string, CityPoint>;
+  provinceTrails?: readonly AncientTrail[];
   provinceBounds: ProvinceMapBounds;
   width?: number;
   height?: number;
@@ -219,6 +230,8 @@ export default function ProvinceMap({
   province,
   mapPaths,
   cityPoints,
+  trailPoints = {},
+  provinceTrails = [],
   provinceBounds,
   width = 1120,
   height = 760,
@@ -230,6 +243,7 @@ export default function ProvinceMap({
   const [selectedCityId, setSelectedCityId] = useState<string | null>(null);
   const [placeFilter, setPlaceFilter] = useState<PlaceFilter>("all");
   const [visitFilter, setVisitFilter] = useState<VisitFilter>("all");
+  const [cityFilter, setCityFilter] = useState("all");
   const [placeQuery, setPlaceQuery] = useState("");
   const [nudgedCityId, setNudgedCityId] = useState<string | null>(null);
   const [hoveredCityId, setHoveredCityId] = useState<string | null>(null);
@@ -238,48 +252,103 @@ export default function ProvinceMap({
   const { memories: localMemories } = useMemories();
   const [cityAssets, setCityAssets] = useState<CityAssetStore>({});
   const provinceCities = useMemo(() => getCitiesByProvince(province.id), [province.id]);
+  const wildernessCities = useMemo(() => getProvinceWildernessCities(province.id), [province.id]);
+  const provincePlaces = useMemo<ProvincePlace[]>(() => {
+    const cityItems: ProvincePlace[] = provinceCities.map((city) => ({
+      ...city,
+      placeKind: city.kind === "hike" ? "hike" : "city",
+    }));
+    const trailItems: ProvincePlace[] = provinceTrails.map((trail) => ({
+      ...trail,
+      placeKind: "trail",
+      nameEn: findMemoryPlaceById(trail.id)?.nameEn ?? trail.id,
+      landmark: `约 ${trail.lengthKm} km · ${trail.difficulty}`,
+      sprite: trailFallbackSprite,
+    }));
+
+    return [...cityItems, ...trailItems];
+  }, [provinceCities, provinceTrails]);
   const litCityIds = useMemo(() => getLitCityIds(localMemories), [localMemories]);
   const provinceLit = useMemo(
-    () => provinceCities.some((city) => litCityIds.has(city.id)),
-    [litCityIds, provinceCities],
+    () => provincePlaces.some((place) => litCityIds.has(place.id)),
+    [litCityIds, provincePlaces],
   );
-  const selectedCity = provinceCities.find((city) => city.id === selectedCityId) ?? null;
-  const cityList = useMemo(
+  const selectedPlace = provincePlaces.find((place) => place.id === selectedCityId) ?? null;
+  const placeList = useMemo(
     () =>
-      [...provinceCities].sort((a, b) => {
+      [...provincePlaces].sort((a, b) => {
         const aLit = litCityIds.has(a.id);
         const bLit = litCityIds.has(b.id);
         if (aLit !== bLit) return aLit ? -1 : 1;
 
         return a.name.localeCompare(b.name, "zh-Hans-CN");
       }),
-    [litCityIds, provinceCities],
+    [litCityIds, provincePlaces],
   );
-  const filteredCityList = useMemo(() => {
+  const filteredPlaceList = useMemo(() => {
     const query = placeQuery.trim().toLowerCase();
 
-    return cityList.filter((city) => {
-      if (placeFilter === "city" && city.kind === "hike") return false;
-      if (placeFilter === "hike" && city.kind !== "hike") return false;
-      if (visitFilter === "lit" && !litCityIds.has(city.id)) return false;
-      if (visitFilter === "unlit" && litCityIds.has(city.id)) return false;
+    return placeList.filter((place) => {
+      if (placeFilter !== "all" && place.placeKind !== placeFilter) return false;
+      if (cityFilter !== "all") {
+        if (place.placeKind === "city" && place.id !== cityFilter) return false;
+        if (place.placeKind === "hike" && place.cityId !== cityFilter) return false;
+        if (
+          place.placeKind === "trail" &&
+          (place.provinceId !== province.id || place.cityId !== cityFilter)
+        ) {
+          return false;
+        }
+      }
+      if (visitFilter === "lit" && !litCityIds.has(place.id)) return false;
+      if (visitFilter === "unlit" && litCityIds.has(place.id)) return false;
       if (!query) return true;
 
-      return [city.name, city.nameEn, city.landmark].some((value) =>
-        value.toLowerCase().includes(query),
-      );
+      const adminCityName =
+        place.placeKind === "city"
+          ? place.name
+          : getAdminCityById(place.cityId ?? "")?.name ?? "";
+
+      const haystack =
+        place.placeKind === "trail"
+          ? [
+              place.name,
+              place.nameEn,
+              place.landmark,
+              place.summary,
+              place.difficulty,
+              place.season,
+              place.crossLabel ?? "",
+              adminCityName,
+            ]
+          : [place.name, place.nameEn, place.landmark, adminCityName];
+
+      return haystack.some((value) => value.toLowerCase().includes(query));
     });
-  }, [cityList, litCityIds, placeFilter, placeQuery, visitFilter]);
+  }, [cityFilter, litCityIds, placeFilter, placeList, placeQuery, province.id, visitFilter]);
   const listGroups = useMemo<PlaceGroup[]>(() => {
     if (placeFilter !== "all") {
-      return [{ key: placeFilter, label: null, cities: filteredCityList }];
+      return [{ key: placeFilter, label: null, places: filteredPlaceList }];
     }
 
     return [
-      { key: "city", label: "城市", cities: filteredCityList.filter((city) => city.kind !== "hike") },
-      { key: "hike", label: "山峰", cities: filteredCityList.filter((city) => city.kind === "hike") },
-    ].filter((group) => group.cities.length > 0);
-  }, [filteredCityList, placeFilter]);
+      {
+        key: "city",
+        label: "城市",
+        places: filteredPlaceList.filter((place) => place.placeKind === "city"),
+      },
+      {
+        key: "hike",
+        label: "山峰",
+        places: filteredPlaceList.filter((place) => place.placeKind === "hike"),
+      },
+      {
+        key: "trail",
+        label: "古道",
+        places: filteredPlaceList.filter((place) => place.placeKind === "trail"),
+      },
+    ].filter((group) => group.places.length > 0);
+  }, [filteredPlaceList, placeFilter]);
 
   const fitReady = stageSize.width >= 80 && stageSize.height >= 80;
   const fitScale = useMemo(() => {
@@ -386,46 +455,60 @@ export default function ProvinceMap({
   }, [fitReady]);
 
   const mapData = useMemo(() => {
-    const cityPoint = (city: Pick<City, "id">) => cityPoints[city.id] ?? [width / 2, height / 2];
+    const placePoint = (place: Pick<ProvincePlace, "id" | "placeKind">) =>
+      place.placeKind === "trail"
+        ? (trailPoints[place.id] ?? cityPoints[place.id] ?? [width / 2, height / 2])
+        : (cityPoints[place.id] ?? [width / 2, height / 2]);
 
     return {
       paths: mapPaths,
-      cities: provinceCities.map((city) => {
-        const [x, y] = cityPoint(city);
-        const localMemory = localMemories[city.id]?.[0];
-        const lit = litCityIds.has(city.id);
-        const customSprite = cityAssets[city.id];
+      places: provincePlaces.map((place) => {
+        const [x, y] = placePoint(place);
+        const localMemory = localMemories[place.id]?.[0];
+        const lit = litCityIds.has(place.id);
+        const customSprite = cityAssets[place.id];
 
         return {
-          ...city,
-          sprite: customSprite ?? city.sprite,
+          ...place,
+          sprite: customSprite ?? place.sprite,
           customSprite,
           x,
           y,
           lit,
-          memory: localMemory ?? (lit ? getLatestMemory(city.id) : undefined),
+          memory: localMemory ?? (lit ? getLatestMemory(place.id) : undefined),
         };
       }),
     };
-  }, [cityAssets, cityPoints, height, litCityIds, localMemories, mapPaths, provinceCities, width]);
+  }, [
+    cityAssets,
+    cityPoints,
+    height,
+    litCityIds,
+    localMemories,
+    mapPaths,
+    provincePlaces,
+    trailPoints,
+    width,
+  ]);
 
   const markers = useMemo(() => {
     if (!stageSize.width || !stageSize.height) return [];
 
     const fit = Math.min(stageSize.width / width, stageSize.height / height);
-    const positioned = mapData.cities.map((city) => ({
-      ...city,
-      sx: stageSize.width / 2 + (city.x - width / 2) * fit * transform.scale + transform.x,
-      sy: stageSize.height / 2 + (city.y - height / 2) * fit * transform.scale + transform.y,
+    const positioned = mapData.places.map((place) => ({
+      ...place,
+      sx: stageSize.width / 2 + (place.x - width / 2) * fit * transform.scale + transform.x,
+      sy: stageSize.height / 2 + (place.y - height / 2) * fit * transform.scale + transform.y,
     }));
 
-    // Dense provinces (e.g. Sichuan) cannot show every landmark at fit zoom
+    // Dense provinces (e.g. Sichuan, Zhejiang) cannot show every landmark at fit zoom
     // without unreadable overlap. Keep the highest-priority points per screen
     // cell; the rest appear as the user zooms in or via the place list.
-    const priorityOf = (city: (typeof positioned)[number]) => {
-      if (city.id === selectedCityId || city.id === hoveredCityId) return 3;
-      if (city.lit) return 2;
-      if (city.kind === "hike") return 1;
+    const priorityOf = (place: (typeof positioned)[number]) => {
+      if (place.id === selectedCityId || place.id === hoveredCityId) return 3;
+      if (place.lit) return 2;
+      if (place.placeKind === "trail") return 1.25;
+      if (place.placeKind === "hike") return 1;
 
       return 1.5;
     };
@@ -435,20 +518,20 @@ export default function ProvinceMap({
     const kept: typeof positioned = [];
     const minGap = 40;
 
-    for (const city of ordered) {
-      const pinned = city.id === selectedCityId || city.id === hoveredCityId;
+    for (const place of ordered) {
+      const pinned = place.id === selectedCityId || place.id === hoveredCityId;
       const collides = kept.some(
-        (item) => Math.hypot(item.sx - city.sx, item.sy - city.sy) < minGap,
+        (item) => Math.hypot(item.sx - place.sx, item.sy - place.sy) < minGap,
       );
 
-      if (pinned || !collides) kept.push(city);
+      if (pinned || !collides) kept.push(place);
     }
 
     return kept.sort((a, b) => a.sy - b.sy || a.sx - b.sx);
   }, [
     height,
     hoveredCityId,
-    mapData.cities,
+    mapData.places,
     selectedCityId,
     stageSize.height,
     stageSize.width,
@@ -459,10 +542,11 @@ export default function ProvinceMap({
   ]);
 
   const labelPlacements = useMemo(() => {
-    const priorityOf = (city: (typeof markers)[number]) => {
-      if (city.id === selectedCityId || city.id === hoveredCityId) return 3;
-      if (city.lit) return 2;
-      if (city.kind === "hike") return 1;
+    const priorityOf = (place: (typeof markers)[number]) => {
+      if (place.id === selectedCityId || place.id === hoveredCityId) return 3;
+      if (place.lit) return 2;
+      if (place.placeKind === "trail") return 1.25;
+      if (place.placeKind === "hike") return 1;
 
       return 1.5;
     };
@@ -470,12 +554,12 @@ export default function ProvinceMap({
       (a, b) => priorityOf(b) - priorityOf(a) || a.sy - b.sy || a.sx - b.sx,
     );
     const placed: { left: number; right: number; top: number; bottom: number }[] = [];
-    const markerBoxes = markers.map((city) => ({
-      id: city.id,
-      left: city.sx - 20,
-      right: city.sx + 20,
-      top: city.sy - 20,
-      bottom: city.sy + 20,
+    const markerBoxes = markers.map((place) => ({
+      id: place.id,
+      left: place.sx - 20,
+      right: place.sx + 20,
+      top: place.sy - 20,
+      bottom: place.sy + 20,
     }));
     const overlaps = (
       a: { left: number; right: number; top: number; bottom: number },
@@ -483,37 +567,37 @@ export default function ProvinceMap({
     ) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
     const placements = new Map<string, "below" | "above" | "right" | "left">();
 
-    for (const city of ordered) {
-      const labelWidth = Math.min(110, city.name.length * 13 + 20);
+    for (const place of ordered) {
+      const labelWidth = Math.min(116, place.name.length * 13 + 20);
       const labelHeight = 22;
       const candidates = [
         {
           key: "below" as const,
-          left: city.sx - labelWidth / 2,
-          right: city.sx + labelWidth / 2,
-          top: city.sy + 22,
-          bottom: city.sy + 22 + labelHeight,
+          left: place.sx - labelWidth / 2,
+          right: place.sx + labelWidth / 2,
+          top: place.sy + 22,
+          bottom: place.sy + 22 + labelHeight,
         },
         {
           key: "above" as const,
-          left: city.sx - labelWidth / 2,
-          right: city.sx + labelWidth / 2,
-          top: city.sy - 22 - labelHeight,
-          bottom: city.sy - 22,
+          left: place.sx - labelWidth / 2,
+          right: place.sx + labelWidth / 2,
+          top: place.sy - 22 - labelHeight,
+          bottom: place.sy - 22,
         },
         {
           key: "right" as const,
-          left: city.sx + 22,
-          right: city.sx + 22 + labelWidth,
-          top: city.sy - labelHeight / 2,
-          bottom: city.sy + labelHeight / 2,
+          left: place.sx + 22,
+          right: place.sx + 22 + labelWidth,
+          top: place.sy - labelHeight / 2,
+          bottom: place.sy + labelHeight / 2,
         },
         {
           key: "left" as const,
-          left: city.sx - 22 - labelWidth,
-          right: city.sx - 22,
-          top: city.sy - labelHeight / 2,
-          bottom: city.sy + labelHeight / 2,
+          left: place.sx - 22 - labelWidth,
+          right: place.sx - 22,
+          top: place.sy - labelHeight / 2,
+          bottom: place.sy + labelHeight / 2,
         },
       ];
 
@@ -526,7 +610,7 @@ export default function ProvinceMap({
         ) {
           continue;
         }
-        if (markerBoxes.some((marker) => marker.id !== city.id && overlaps(box, marker))) {
+        if (markerBoxes.some((marker) => marker.id !== place.id && overlaps(box, marker))) {
           continue;
         }
         if (placed.some((item) => overlaps(box, item))) {
@@ -534,7 +618,7 @@ export default function ProvinceMap({
         }
 
         placed.push(box);
-        placements.set(city.id, box.key);
+        placements.set(place.id, box.key);
         break;
       }
     }
@@ -542,7 +626,7 @@ export default function ProvinceMap({
     return placements;
   }, [hoveredCityId, markers, selectedCityId, stageSize.height, stageSize.width]);
 
-  const selectedMarker = markers.find((city) => city.id === selectedCityId) ?? null;
+  const selectedMarker = markers.find((place) => place.id === selectedCityId) ?? null;
   const cardAnchor = selectedMarker
     ? (() => {
         const cardWidth = 340;
@@ -563,8 +647,8 @@ export default function ProvinceMap({
       })()
     : null;
 
-  const focusCity = (city: Pick<City, "id">) => {
-    const point = mapData.cities.find((candidate) => candidate.id === city.id);
+  const focusPlace = (place: Pick<ProvincePlace, "id">) => {
+    const point = mapData.places.find((candidate) => candidate.id === place.id);
     if (!point || !stageSize.width || !stageSize.height) return;
 
     const compact = stageSize.width < 640;
@@ -582,13 +666,13 @@ export default function ProvinceMap({
     });
   };
 
-  const handleSelectCity = (cityId: string, lit: boolean) => {
-    const city = provinceCities.find((candidate) => candidate.id === cityId);
-    setSelectedCityId(cityId);
+  const handleSelectPlace = (placeId: string, lit: boolean) => {
+    const place = provincePlaces.find((candidate) => candidate.id === placeId);
+    setSelectedCityId(placeId);
     setSheetOpen(false);
-    if (city) focusCity(city);
+    if (place) focusPlace(place);
     if (!lit) {
-      setNudgedCityId(cityId);
+      setNudgedCityId(placeId);
       if (nudgeTimeoutRef.current) window.clearTimeout(nudgeTimeoutRef.current);
       nudgeTimeoutRef.current = window.setTimeout(() => setNudgedCityId(null), 520);
     }
@@ -602,18 +686,18 @@ export default function ProvinceMap({
   useEffect(() => {
     if (!fitReady) return;
 
-    const cityId = new URLSearchParams(window.location.search).get("city");
-    const city = provinceCities.find((candidate) => candidate.id === cityId);
-    if (!city) return;
+    const placeId = new URLSearchParams(window.location.search).get("city");
+    const place = provincePlaces.find((candidate) => candidate.id === placeId);
+    if (!place) return;
 
     const timer = window.setTimeout(() => {
-      handleSelectCity(city.id, litCityIds.has(city.id));
+      handleSelectPlace(place.id, litCityIds.has(place.id));
     }, 0);
 
     return () => window.clearTimeout(timer);
     // Deep links focus once after the initial fit is applied.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fitReady, provinceCities]);
+  }, [fitReady, provincePlaces]);
 
   const handleSaveMemory = async (cityId: string, memory: Memory) => {
     if (!isAdmin) throw new Error("Admin mode required");
@@ -781,13 +865,13 @@ export default function ProvinceMap({
           </div>
 
           <div className="pointer-events-none absolute inset-0 z-10">
-            {markers.map((city) => {
-              const selected = city.id === selectedCityId;
+            {markers.map((place) => {
+              const selected = place.id === selectedCityId;
               const faded = Boolean(selectedCityId) && !selected;
-              const nudged = nudgedCityId === city.id;
-              const labelPlacement = labelPlacements.get(city.id);
+              const nudged = nudgedCityId === place.id;
+              const labelPlacement = labelPlacements.get(place.id);
               const showLabel =
-                selected || hoveredCityId === city.id || Boolean(labelPlacement);
+                selected || hoveredCityId === place.id || Boolean(labelPlacement);
               const labelPositionClass =
                 labelPlacement === "above"
                   ? "left-1/2 bottom-[50px] -translate-x-1/2"
@@ -799,68 +883,89 @@ export default function ProvinceMap({
 
               return (
                 <motion.button
-                  key={city.id}
+                  key={place.id}
                   className="group pointer-events-auto absolute grid h-14 w-14 place-items-center rounded-full text-left transition-opacity duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9788F]/45"
                   initial={false}
                   animate={{ x: nudged ? [0, -3, 3, -2, 0] : 0 }}
                   transition={{ duration: nudged ? 0.42 : 0.24 }}
                   style={{
-                    left: city.sx - 28,
-                    top: city.sy - 28,
-                    zIndex: selected ? 30 : 10,
+                    left: place.sx - 28,
+                    top: place.sy - 28,
+                    zIndex: selected ? 30 : place.placeKind === "trail" ? 12 : 10,
                     opacity: faded ? 0.3 : 1,
                   }}
                   data-city-marker
-                  data-city-id={city.id}
-                  data-city-lit={city.lit ? "true" : "false"}
+                  data-city-id={place.id}
+                  data-city-lit={place.lit ? "true" : "false"}
+                  data-place-kind={place.placeKind}
                   type="button"
                   onClick={(event) => {
                     event.stopPropagation();
                     if (gestures.consumeMoved()) return;
-                    handleSelectCity(city.id, city.lit);
+                    handleSelectPlace(place.id, place.lit);
                   }}
-                  onMouseEnter={() => setHoveredCityId(city.id)}
+                  onMouseEnter={() => setHoveredCityId(place.id)}
                   onMouseLeave={() =>
-                    setHoveredCityId((current) => (current === city.id ? null : current))
+                    setHoveredCityId((current) => (current === place.id ? null : current))
                   }
-                  aria-label={`${city.lit ? "查看" : "添加"}${city.name}回忆`}
+                  aria-label={`${place.lit ? "查看" : "添加"}${place.name}回忆`}
                 >
-                  <span className="relative grid h-11 w-11 place-items-center">
-                    {city.kind === "hike" && (
-                      <span
-                        className="absolute inset-0 rounded-full bg-[#EAF3E7]/90 shadow-[0_4px_12px_rgba(79,122,87,0.18)]"
-                        aria-hidden="true"
-                      />
-                    )}
-                    {selected && (
-                      <span
-                        className="absolute inset-0 rounded-full ring-2 ring-[#D9788F]/50"
-                        aria-hidden="true"
-                      />
-                    )}
-                    {city.sprite === cityFallbackSprite ? (
-                      <span
-                        className={`relative block h-[18px] w-[18px] rounded-full border-2 border-white shadow-[0_2px_8px_rgba(90,102,112,0.22)] ${
-                          city.lit ? "bg-[#DE8FA2]" : "bg-[#C9D2CD]"
-                        }`}
-                      />
-                    ) : (
-                      <span
-                        className={`relative block ${
-                          selected ? "h-11 w-11" : "h-9 w-9"
-                        } transition-all duration-200`}
-                      >
-                        <LandmarkSprite city={city} lit={city.lit} />
-                      </span>
-                    )}
-                  </span>
+                  {place.placeKind === "trail" && !place.customSprite ? (
+                    <span
+                      className={`relative grid place-items-center rounded-full border-[1.5px] transition-all duration-200 ${
+                        selected ? "h-10 w-10" : "h-9 w-9"
+                      } ${
+                        place.lit
+                          ? "border-[#C89B6C] bg-[#F7EFE6] text-[#9A6B42] shadow-[0_8px_18px_rgba(154,107,66,0.24)] ring-2 ring-[#DE8FA2]/60"
+                          : "border-[#E5D2BC] bg-[#F7EFE6]/96 text-[#9A6B42] shadow-[0_6px_14px_rgba(154,107,66,0.18)]"
+                      } ${selected ? "ring-2 ring-[#D9788F]/70" : ""}`}
+                    >
+                      <Route className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                    </span>
+                  ) : (
+                    <span className="relative grid h-11 w-11 place-items-center">
+                      {place.placeKind === "hike" && (
+                        <span
+                          className="absolute inset-0 rounded-full border border-[#C5DFC0]/80 bg-[#EAF3E7]/92 shadow-[0_4px_12px_rgba(79,122,87,0.18)]"
+                          aria-hidden="true"
+                        />
+                      )}
+                      {place.placeKind === "trail" && (
+                        <span
+                          className="absolute inset-0 rounded-full border border-[#E5D2BC] bg-[#F7EFE6]/92 shadow-[0_4px_12px_rgba(154,107,66,0.18)]"
+                          aria-hidden="true"
+                        />
+                      )}
+                      {selected && (
+                        <span
+                          className="absolute inset-0 rounded-full ring-2 ring-[#D9788F]/50"
+                          aria-hidden="true"
+                        />
+                      )}
+                      {place.sprite === cityFallbackSprite ? (
+                        <span
+                          className={`relative block h-[18px] w-[18px] rounded-full border-2 border-white shadow-[0_2px_8px_rgba(90,102,112,0.22)] ${
+                            place.lit ? "bg-[#DE8FA2]" : "bg-[#C9D2CD]"
+                          }`}
+                        />
+                      ) : (
+                        <span
+                          className={`relative block ${
+                            selected ? "h-11 w-11" : "h-9 w-9"
+                          } transition-all duration-200`}
+                        >
+                          <LandmarkSprite place={place} lit={place.lit} />
+                        </span>
+                      )}
+                    </span>
+                  )}
                   {showLabel && (
                     <span
-                      className={`pointer-events-none absolute ${labelPositionClass} whitespace-nowrap rounded-full border border-[#5A6670]/8 bg-white/88 px-2.5 py-1 text-[11px] font-semibold text-[#3F4B54] shadow-[0_6px_16px_rgba(90,102,112,0.12)] backdrop-blur ${
-                        selected ? "ring-1 ring-[#D9788F]/35" : ""
-                      }`}
+                      className={`pointer-events-none absolute ${labelPositionClass} whitespace-nowrap rounded-full border bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-[#3F4B54] shadow-[0_6px_16px_rgba(90,102,112,0.12)] backdrop-blur ${
+                        place.placeKind === "trail" ? "border-[#E5D2BC]/85" : "border-[#5A6670]/8"
+                      } ${selected ? "ring-1 ring-[#D9788F]/35" : ""}`}
                     >
-                      {city.name}
+                      {place.name}
                     </span>
                   )}
                 </motion.button>
@@ -937,54 +1042,57 @@ export default function ProvinceMap({
         >
           <span className="flex items-center gap-2">
             <MapPin className="h-4 w-4 text-[#B76A7B]" strokeWidth={1.75} />
-            查看本省地点 · {provinceCities.length} 处
+            查看本省地点 · {provincePlaces.length} 处
           </span>
           <ChevronUp className="h-4 w-4 text-[#8A959E]" strokeWidth={1.75} />
         </button>
       </div>
 
-          {selectedCity && (
-            <button
-              type="button"
-              aria-label="关闭回忆卡片遮罩"
-              className="fixed inset-0 z-[45] bg-[#344451]/24 backdrop-blur-[2px] lg:hidden"
-              onClick={() => setSelectedCityId(null)}
-            />
-          )}
+      {selectedPlace && (
+        <button
+          type="button"
+          aria-label="关闭回忆卡片遮罩"
+          className="fixed inset-0 z-[45] bg-[#344451]/24 backdrop-blur-[2px] lg:hidden"
+          onClick={() => setSelectedCityId(null)}
+        />
+      )}
 
-          {selectedCity && (
-            <MemoryCard
-              key={selectedCity.id}
-              city={selectedCity}
-              localMemories={localMemories[selectedCity.id] ?? []}
-              isLit={litCityIds.has(selectedCity.id)}
-              anchor={cardAnchor}
-              isAdmin={isAdmin}
-              onClose={() => setSelectedCityId(null)}
-              onSave={handleSaveMemory}
-              onSetCover={handleSetMemoryCover}
-              onUpdate={handleUpdateMemory}
-              onDelete={handleDeleteMemory}
-              landmarkImage={cityAssets[selectedCity.id] ?? selectedCity.sprite}
-              hasCustomLandmark={Boolean(cityAssets[selectedCity.id])}
-              onSaveLandmark={handleSaveCityAsset}
-              onDeleteLandmark={handleDeleteCityAsset}
-            />
-          )}
+      {selectedPlace && (
+        <MemoryCard
+          key={selectedPlace.id}
+          place={selectedPlace}
+          localMemories={localMemories[selectedPlace.id] ?? []}
+          isLit={litCityIds.has(selectedPlace.id)}
+          anchor={cardAnchor}
+          isAdmin={isAdmin}
+          onClose={() => setSelectedCityId(null)}
+          onSave={handleSaveMemory}
+          onSetCover={handleSetMemoryCover}
+          onUpdate={handleUpdateMemory}
+          onDelete={handleDeleteMemory}
+          landmarkImage={cityAssets[selectedPlace.id] ?? selectedPlace.sprite}
+          hasCustomLandmark={Boolean(cityAssets[selectedPlace.id])}
+          onSaveLandmark={handleSaveCityAsset}
+          onDeleteLandmark={handleDeleteCityAsset}
+        />
+      )}
       <aside className="hidden h-full w-[340px] shrink-0 pl-5 lg:flex">
-        <div className="flex h-full min-h-0 w-full flex-col rounded-2xl border border-[#5A6670]/10 bg-white/90 p-4 shadow-[0_10px_30px_rgba(90,102,112,0.08)]">
+        <div className="flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#5A6670]/10 bg-white/90 p-4 shadow-[0_10px_30px_rgba(90,102,112,0.08)]">
           <div className="flex items-baseline justify-between gap-2">
             <h2 className="text-[17px] font-semibold text-[#3F4B54]">本省地点</h2>
             <span className="text-xs font-medium text-[#8A959E]">
-              {filteredCityList.length} / {provinceCities.length} 处
+              {filteredPlaceList.length} / {provincePlaces.length} 处
             </span>
           </div>
-          <div className="mt-3">
+          <div className="mt-3 min-w-0">
             <PlaceFilters
               filter={placeFilter}
               onFilterChange={setPlaceFilter}
               visitFilter={visitFilter}
               onVisitFilterChange={setVisitFilter}
+              cityFilter={cityFilter}
+              onCityFilterChange={setCityFilter}
+              cityOptions={wildernessCities}
               query={placeQuery}
               onQueryChange={setPlaceQuery}
               provinceName={province.name}
@@ -995,20 +1103,20 @@ export default function ProvinceMap({
               <div key={group.key}>
                 {group.label && (
                   <p className="py-1.5 text-[11px] font-semibold tracking-wide text-[#8A959E]">
-                    {group.label} · {group.cities.length}
+                    {group.label} · {group.places.length}
                   </p>
                 )}
-                {group.cities.map((city) => (
+                {group.places.map((place) => (
                   <PlaceRow
-                    key={city.id}
-                    city={city}
-                    lit={litCityIds.has(city.id)}
-                    onSelect={() => handleSelectCity(city.id, litCityIds.has(city.id))}
+                    key={place.id}
+                    place={place}
+                    lit={litCityIds.has(place.id)}
+                    onSelect={() => handleSelectPlace(place.id, litCityIds.has(place.id))}
                   />
                 ))}
               </div>
             ))}
-            {filteredCityList.length === 0 && (
+            {filteredPlaceList.length === 0 && (
               <p className="py-8 text-center text-sm text-[#8A959E]">没有匹配的地点</p>
             )}
           </div>
@@ -1018,25 +1126,28 @@ export default function ProvinceMap({
       <ProvincePlaceSheet
         open={sheetOpen}
         provinceName={province.name}
-        total={provinceCities.length}
-        resultCount={filteredCityList.length}
+        total={provincePlaces.length}
+        resultCount={filteredPlaceList.length}
         groups={listGroups}
         litCityIds={litCityIds}
         filter={placeFilter}
         onFilterChange={setPlaceFilter}
         visitFilter={visitFilter}
         onVisitFilterChange={setVisitFilter}
+        cityFilter={cityFilter}
+        onCityFilterChange={setCityFilter}
+        cityOptions={wildernessCities}
         query={placeQuery}
         onQueryChange={setPlaceQuery}
         onClose={() => setSheetOpen(false)}
-        onSelectCity={handleSelectCity}
+        onSelectPlace={handleSelectPlace}
       />
     </div>
   );
 }
 
 function MemoryCard({
-  city,
+  place,
   localMemories,
   isLit,
   anchor,
@@ -1051,7 +1162,7 @@ function MemoryCard({
   onSaveLandmark,
   onDeleteLandmark,
 }: Readonly<{
-  city: City;
+  place: ProvincePlace;
   localMemories: Memory[];
   isLit: boolean;
   anchor: CardAnchor | null;
@@ -1066,6 +1177,14 @@ function MemoryCard({
   onSaveLandmark: (cityId: string, image: string) => Promise<void>;
   onDeleteLandmark: (cityId: string) => Promise<void>;
 }>) {
+  const city = place;
+  const originProvinceName = getProvince(place.provinceId)?.name ?? "";
+  const originCityName =
+    place.placeKind === "city" ? "" : getAdminCityById(place.cityId ?? "")?.name ?? "";
+  const originLocationLabel =
+    originCityName && originCityName !== originProvinceName
+      ? `${originProvinceName} · ${originCityName}`
+      : originProvinceName || originCityName;
   const defaultMemory = isLit ? getLatestMemory(city.id) : undefined;
   const memories = sortMemoriesByTime(
     [
@@ -1383,25 +1502,64 @@ function MemoryCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="flex items-center gap-2 text-xl font-semibold text-[#3F4B54]">
-            <span className={`h-3 w-3 shrink-0 rounded-sm ${isLit ? "bg-[#DE8FA2]" : "bg-[#E1E5DF]"}`} />
-            <span className="truncate">{city.name}</span>
+            <span
+              className={`h-3 w-3 shrink-0 rounded-sm ${
+                isLit
+                  ? "bg-[#DE8FA2]"
+                  : place.placeKind === "trail"
+                    ? "bg-[#9A6B42]"
+                    : "bg-[#E1E5DF]"
+              }`}
+            />
+            <span className="truncate">{place.name}</span>
           </h2>
-          {city.kind === "hike" && city.landmark !== city.name && (
-            <p className="mt-1.5 text-xs text-[#74808A]">{city.landmark}</p>
+          {place.placeKind === "hike" && place.landmark !== place.name && (
+            <p className="mt-1.5 text-xs text-[#74808A]">{place.landmark}</p>
           )}
-          <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-[#74808A]">
-            {memory?.date ?? "添加回忆后点亮"}
-            {city.kind === "hike" && (
-              <span className="rounded-full bg-[#EAF3E7] px-2 py-0.5 text-[11px] font-semibold text-[#4F7A57]">
-                爬山 · {hikingThemeLabels[city.theme ?? "alpine"]}
-              </span>
-            )}
-          </p>
-          {city.kind === "hike" && city.elevation ? (
-            <p className="mt-1.5 text-xs font-medium text-[#8A959E]">
-              海拔 {city.elevation.toLocaleString("zh-CN")} m · {hikingDifficulty(city.elevation)}
-            </p>
-          ) : null}
+          {place.placeKind === "trail" ? (
+            <>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 rounded-full border border-[#E5D2BC] bg-[#F7EFE6] px-2 py-0.5 text-[11px] font-semibold text-[#9A6B42]">
+                  <Route className="h-3 w-3" strokeWidth={1.75} />
+                  古道
+                </span>
+                {place.crossLabel && (
+                  <span className="rounded-full border border-[#E1E5DF] bg-[#F3F4EF] px-2 py-0.5 text-[11px] font-semibold text-[#74808A]">
+                    {place.crossLabel}
+                  </span>
+                )}
+                {originLocationLabel && (
+                  <span className="text-xs font-medium text-[#74808A]">{originLocationLabel}</span>
+                )}
+              </div>
+              <p className="mt-2 text-xs font-medium text-[#74808A]">
+                约 {place.lengthKm} km · {place.difficulty} · 适宜 {place.season}
+              </p>
+              <p className="mt-1.5 text-xs text-[#8A959E]">
+                {memory?.date ?? "添加回忆后点亮"}
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-[#74808A]">
+                {memory?.date ?? "添加回忆后点亮"}
+                {place.placeKind === "hike" && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#C5DFC0] bg-[#EAF3E7] px-2 py-0.5 text-[11px] font-semibold text-[#4F7A57]">
+                    <Mountain className="h-3 w-3" strokeWidth={1.75} />
+                    山峰 · {hikingThemeLabels[place.theme ?? "alpine"]}
+                  </span>
+                )}
+              </p>
+              {place.placeKind === "hike" && (place.elevation || originCityName) ? (
+                <p className="mt-1.5 text-xs font-medium text-[#8A959E]">
+                  {originCityName ? `${originCityName} · ` : ""}
+                  {place.elevation
+                    ? `海拔 ${place.elevation.toLocaleString("zh-CN")} m · ${hikingDifficulty(place.elevation)}`
+                    : ""}
+                </p>
+              ) : null}
+            </>
+          )}
           {!isAdmin && (
             <p className="mt-2 text-xs font-medium text-[#8A959E]">管理员锁定，无法修改回忆</p>
           )}
@@ -1498,14 +1656,31 @@ function MemoryCard({
             </div>
           )}
 
+          {place.placeKind === "trail" && (
+            <p className="mt-3 rounded-xl border border-[#E5D2BC]/75 bg-[#F7EFE6]/60 px-3 py-2 text-xs leading-5 text-[#5A6670]">
+              {place.summary}
+            </p>
+          )}
+
           <div className="mt-4 rounded-xl bg-white p-2 shadow-sm">
             <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-[#F3F4EF]">
-              <MemoryImage
-                src={memory?.image ?? landmarkImage}
-                alt={`${city.name} 回忆照片`}
-                dim={!isLit}
-                fit={memory ? "cover" : "contain"}
-              />
+              {place.placeKind === "trail" && !memory && !hasCustomLandmark ? (
+                <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#F7EFE6] via-[#FAFBF7] to-[#EFE5D8] px-4 text-center">
+                  <span className="grid h-14 w-14 place-items-center rounded-full border border-[#E5D2BC] bg-white/85 text-[#9A6B42] shadow-[0_8px_20px_rgba(154,107,66,0.14)]">
+                    <Route className="h-7 w-7" strokeWidth={1.75} />
+                  </span>
+                  <p className="text-xs font-semibold text-[#9A6B42]">
+                    约 {place.lengthKm} km · {place.difficulty}
+                  </p>
+                </div>
+              ) : (
+                <MemoryImage
+                  src={memory?.image ?? landmarkImage}
+                  alt={`${city.name} 回忆照片`}
+                  dim={!isLit}
+                  fit={memory ? "cover" : "contain"}
+                />
+              )}
               <span className="absolute bottom-2 left-2 rounded-md bg-white/90 px-2 py-1 text-[11px] font-semibold text-[#8A959E] shadow-sm">
                 {memory?.date ?? "等待第一段回忆"}
               </span>
@@ -1553,7 +1728,12 @@ function MemoryCard({
           {coverError && <p className="mt-2 text-xs text-[#BA566F]">{coverError}</p>}
 
           <p className="mt-4 text-sm leading-6 text-[#5A6670]">
-            {memory?.text ?? `写下第一段回忆后，这座${city.kind === "hike" ? "山" : "城市"}会被点亮。`}
+            {memory?.text ??
+              (place.placeKind === "trail"
+                ? "写下第一段回忆后，这条古道会被点亮。"
+                : place.placeKind === "hike"
+                  ? "写下第一段回忆后，这座山会被点亮。"
+                  : "写下第一段回忆后，这座城市会被点亮。")}
           </p>
           {memory && localMemoryIds.has(memory.id) && (
             <div className="mt-4 flex gap-2">
@@ -1856,24 +2036,27 @@ function MemoryImage({
   );
 }
 
-function LandmarkSprite({ city, lit }: Readonly<{ city: City; lit: boolean }>) {
+function LandmarkSprite({
+  place,
+  lit,
+}: Readonly<{ place: Pick<ProvincePlace, "sprite" | "landmark">; lit: boolean }>) {
   const className = `pixelated h-full w-full object-contain transition duration-500 ${
     lit
       ? "drop-shadow-[0_10px_18px_rgba(90,102,112,0.14)]"
       : "opacity-50 grayscale drop-shadow-[0_8px_14px_rgba(90,102,112,0.08)]"
   }`;
 
-  if (isDataImageUrl(city.sprite)) {
+  if (isDataImageUrl(place.sprite)) {
     return (
-      <LocalPrivacyImg className={className} src={city.sprite} alt={city.landmark} />
+      <LocalPrivacyImg className={className} src={place.sprite} alt={place.landmark} />
     );
   }
 
   return (
     <Image
       className={className}
-      src={city.sprite}
-      alt={city.landmark}
+      src={place.sprite}
+      alt={place.landmark}
       fill
       loading="eager"
       sizes="112px"
